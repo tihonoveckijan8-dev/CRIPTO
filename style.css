@@ -25,3 +25,10 @@
   .market-shared-row .market-trade-controls { grid-column:1 / -1; }
   .market-sparkline { max-width:150px; }
 }
+
+
+/* Telegram Mini App sign-in */
+.button-telegram{background:#229ed9;box-shadow:none;width:100%;}
+.auth-hint{margin:0;color:var(--muted);font-size:12px;line-height:1.5;text-align:center;}
+#authGuest{display:grid;gap:12px;}
+#authGuest[hidden]{display:none;}
