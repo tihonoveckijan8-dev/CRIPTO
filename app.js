@@ -334,7 +334,7 @@
     const assets=allCoins().filter(c=>c.owned>0).map(c=>({...c,marketValue:c.owned*c.price})).sort((a,b)=>b.marketValue-a.marketValue);
     const value=assets.reduce((sum,c)=>sum+c.marketValue,0);
     const wealth=state.cash+value;
-    const dailyIncome=assets.reduce((sum,c)=>sum+c.created?sum+c.marketValue*passiveRatePerDay(c):sum,0);
+    const dailyIncome=assets.reduce((sum,c)=>sum+(c.created?c.marketValue*passiveRatePerDay(c):0),0);
     const allocationTotal=value+Math.max(0,state.cash);
     const cashShare=allocationTotal>0?Math.max(0,state.cash)/allocationTotal*100:0;
     const palette=['#4f83ff','#21c995','#a78bfa','#f4b65f','#e879a8','#46b8d5','#9aa8bd'];
