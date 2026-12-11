@@ -18,8 +18,7 @@
       </a>
       <div class="topbar-right">
         <span class="live-pill"><i></i> SIMULATION LIVE</span>
-        <span class="header-balance" id="headerBalance">2 000,00 $</span>
-        <button class="avatar" id="profileButton" aria-label="Профиль">U</button>
+        <span class="header-balance" id="headerBalance">2 000,00 $</span><span class="header-balance" id="cloudBalance" hidden>ONLINE</span><button class="avatar" id="profileButton" aria-label="Аккаунт">U</button>
       </div>
     </header>
 
@@ -43,6 +42,14 @@
   <nav class="mobile-nav" id="mobileNav" aria-label="Мобильная навигация"></nav>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <dialog class="modal" id="accountModal"><form class="modal-card" id="authForm">
+  <button type="button" class="modal-close" id="closeAccount">×</button><div class="modal-kicker">CRIPTO MULTIPLAYER</div><h2 id="authTitle">Вход</h2>
+  <div class="field" id="authUsernameWrap" hidden><label>Игровой ник</label><input id="authUsername" minlength="3" maxlength="24"></div>
+  <div class="field"><label>Электронная почта</label><input id="authEmail" type="email" required></div>
+  <div class="field"><label>Пароль</label><input id="authPassword" type="password" minlength="8" required></div>
+  <button class="button" id="authSubmit" type="submit">Войти</button><button class="button button-outline" id="authSwitch" type="button">Создать аккаунт</button>
+  <div id="authMember" hidden><p id="authMemberInfo"></p><button class="button button-danger" id="signOut" type="button">Выйти</button></div>
+  </form></dialog>
   <dialog class="modal" id="tradeModal">
     <form method="dialog" class="modal-card" id="tradeForm">
       <button class="modal-close" value="cancel" aria-label="Закрыть">×</button>
@@ -62,6 +69,7 @@
     </form>
   </dialog>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
   <script src="app.js" defer></script>
 </body>
 </html>
