@@ -121,15 +121,32 @@
       .on('postgres_changes',{event:'INSERT',schema:'public',table:'market_asset_price_history'},()=>syncOnline().catch(e=>console.warn(e)))
       .subscribe();
   }
+  async function loginWithTelegram(){
+    const telegram=window.Telegram?.WebApp;
+    if(!telegram?.initData)throw new Error('Открой CRIPTO через Telegram-бота.');
+    telegram.ready();
+    const {data,error}=await cloudClient.functions.invoke('telegram-auth',{body:{initData:telegram.initData}});
+    if(error)throw error;
+    if(!data?.access_token||!data?.refresh_token)throw new Error(data?.error||'Telegram не подтвердил вход.');
+    const {error:sessionError}=await cloudClient.auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});
+    if(sessionError)throw sessionError;
+    return true;
+  }
   async function initOnline(){
     if(!cloudClient)return;
-    const s=await cloudClient.auth.getSession();
-    if(s.data.session){cloudUser=s.data.session.user;try{await syncOnline();startLiveUpdates()}catch(e){notify(e.message)}}
+    const telegram=window.Telegram?.WebApp;
+    if(telegram){telegram.ready();telegram.expand();}
+    const telegramButton=document.getElementById('telegramLogin');
+    const telegramHint=document.getElementById('telegramAuthHint');
+    if(telegramButton&&telegram?.initData){telegramButton.hidden=false;if(telegramHint)telegramHint.hidden=false;}
     cloudClient.auth.onAuthStateChange((_event,session)=>setTimeout(async()=>{
       cloudUser=session?.user||null;
       if(cloudUser){try{await syncOnline();startLiveUpdates();notify('Аккаунт подключён.')}catch(e){notify(e.message)}}
       else{if(liveChannel){cloudClient.removeChannel(liveChannel);liveChannel=null;}cloudProfile=null;cloudWallet=null;cloudCompanies=[];cloudTokens=[];cloudHoldings=[];cloudOrders=[];cloudIpos=[];cloudRanks=[];cloudMarketAssets=[];cloudMarketHoldings=[];cloudMarketTrades=[];cloudMarketHistory=[];document.getElementById('cloudBalance').hidden=true;document.getElementById('profileButton').textContent='U';render();}
     },0));
+    const s=await cloudClient.auth.getSession();
+    if(s.data.session){cloudUser=s.data.session.user;try{await syncOnline();startLiveUpdates()}catch(e){notify(e.message)}}
+    else if(telegram?.initData){try{await loginWithTelegram()}catch(e){console.warn('Telegram auth:',e);notify('Не удалось войти через Telegram: '+e.message)}}
   }
 
   function coinById(id){return allCoins().find(c=>c.id===id);}
@@ -549,6 +566,13 @@
         delete button.dataset.requestId;delete button.dataset.requestFingerprint;
         notify('Акции приобретены.');
       }catch(e){notify(e.message||'Покупка IPO не подтверждена. Повтори запрос безопасно.');}
+      finally{button.disabled=false;}
+      return;
+    }
+    if(button.id==='telegramLogin'){
+      button.disabled=true;
+      try{await loginWithTelegram();document.getElementById('accountModal').close();}
+      catch(e){notify('Ошибка входа через Telegram: '+e.message);}
       finally{button.disabled=false;}
       return;
     }
