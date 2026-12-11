@@ -54,7 +54,7 @@
         const old=(raw.coins||[]).find(c=>c.id===base.id)||{};
         return {...base,...old,history:Array.isArray(old.history)&&old.history.length?old.history:seedHistory(old.price||base.price),owned:Number(old.owned)||0};
       });
-      game.created=Array.isArray(raw.created)?raw.created.map(c=>({...c,owned:Number(c.owned)||0,level:Math.max(1,Number(c.level)||1),history:Array.isArray(c.history)&&c.history.length?c.history:seedHistory(c.price||1)})):[];
+      game.created=Array.isArray(raw.created)?raw.created.map(c=>({...c,owned:Number(c.owned)||0,level:Math.max(1,Number(c.level)||1),volatility:Number(c.volatility)||Number(c.vol)||2.2,description:c.description||c.desc||'Твой проект',history:Array.isArray(c.history)&&c.history.length?c.history:seedHistory(c.price||1)})):[];
       game.transactions=Array.isArray(raw.transactions)?raw.transactions:[];
       game.listings=Array.isArray(raw.listings)?raw.listings:[];
       game.lastSeen=Number(raw.lastSeen)||now();
