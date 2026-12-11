@@ -475,16 +475,24 @@
     if(!button)return;
     if(button.dataset.page){event.preventDefault();go(button.dataset.page);return}
     if(button.dataset.marketSide){
+      if(!cloudUser){notify('Войди в аккаунт для торговли на общем рынке.');return}
       const ticker=button.dataset.marketTicker,side=button.dataset.marketSide;
       const qty=Number(document.getElementById('marketQty-'+ticker)?.value);
       if(!Number.isFinite(qty)||qty<=0){notify('Укажи корректное количество.');return}
+      const fingerprint=ticker+'|'+side+'|'+String(qty);
+      if(!button.dataset.requestId||button.dataset.requestFingerprint!==fingerprint){
+        button.dataset.requestId=crypto.randomUUID();
+        button.dataset.requestFingerprint=fingerprint;
+      }
       button.disabled=true;
       try{
-        const {error}=await cloudClient.rpc('trade_market_asset',{p_ticker:ticker,p_side:side,p_quantity:qty,p_request_id:crypto.randomUUID()});
+        const {error}=await cloudClient.rpc('trade_market_asset',{p_ticker:ticker,p_side:side,p_quantity:qty,p_request_id:button.dataset.requestId});
         if(error)throw error;
         await syncOnline();
+        delete button.dataset.requestId;
+        delete button.dataset.requestFingerprint;
         notify(side==='buy'?'Покупка исполнена.':'Продажа исполнена.');
-      }catch(e){notify(e.message||'Не удалось провести сделку.');}
+      }catch(e){notify(e.message||'Не удалось провести сделку. Повтори запрос, чтобы безопасно проверить его результат.');}
       finally{button.disabled=false;}
       return;
     }
