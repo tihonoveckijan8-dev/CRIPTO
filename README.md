@@ -35,6 +35,18 @@ In repository Settings → Pages, select **Deploy from a branch**, choose `main`
 - Additional simulated exchange listings with one-time fees.
 - Local save, transaction history, and JSON save export/import.
 
+## Multiplayer backend
+
+- Supabase project `CRIPTO` in EU North.
+- Email/password authentication and automatic profile creation.
+- Each new account receives 2,000 virtual dollars in a server-side wallet.
+- Shared player companies and tokens, P2P sell orders, atomic trade execution, IPO offers, and a global leaderboard.
+- Realtime updates for orders, IPOs, companies, and completed trades.
+- Row Level Security is enabled for every public game table. Wallet balances and token ownership are changed only through authenticated database functions.
+- The browser contains only the Supabase publishable key; no service-role key is stored in the repository.
+
+The original offline simulator save remains local to the browser. The multiplayer wallet is separate and authoritative for server-side company creation, P2P trades, and IPOs.
+
 ## Important
 
 CRIPTO is an entertainment simulator only. It does not connect to real exchanges or blockchains, execute real trades, custody assets, or process payments. All prices, investors, contracts, taxes, and balances are fictional and stored in the browser's local storage.
