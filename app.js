@@ -5,7 +5,7 @@
   const STARTING_CASH = 2000;
   const TICK_MS = 30000;
   const cloudClient=window.supabase?.createClient('https://cqvjdspcahblvpiqugcv.supabase.co','sb_publishable_zvphrXMmni27BQHJ5JZk5Q_ABNr7SvD');
-  let cloudUser=null,cloudProfile=null,cloudWallet=null,cloudCompanies=[],authMode='login';
+  let cloudUser=null,cloudProfile=null,cloudWallet=null,cloudCompanies=[],cloudTokens=[],cloudHoldings=[],cloudOrders=[],cloudIpos=[],cloudRanks=[],authMode='login';
   const MAX_OFFLINE_MS = 7 * 24 * 60 * 60 * 1000;
   const fmt = value => new Intl.NumberFormat('ru-RU', {minimumFractionDigits:2, maximumFractionDigits:2}).format(Number(value) || 0) + ' $';
   const number = value => new Intl.NumberFormat('ru-RU', {maximumFractionDigits:2}).format(Number(value) || 0);
@@ -22,7 +22,7 @@
   const NAV = [
     ['market','⌂','Биржа'],['create','＋','Создать'],['portfolio','▣','Портфель'],
     ['analytics','▥','Аналитика'],['investors','♙','Инвесторы'],['government','⚖','Налоги'],
-    ['exchanges','⇄','Биржи'],['economy','▤','Экономика'],['companies','▦','Компании'],['settings','⚙','Настройки']
+    ['exchanges','⇄','Биржи'],['economy','▤','Экономика'],['companies','▦','Компании'],['p2p','⇄','P2P-рынок'],['ipo','◈','IPO'],['leaderboard','♛','Рейтинг'],['settings','⚙','Настройки']
   ];
   const EXCHANGES = [
     {name:'CRIPTO Global',fee:0,reach:100,icon:'🌐'},
@@ -89,9 +89,18 @@
   async function syncOnline(){
     if(!cloudUser)return;
     const uid=cloudUser.id;
-    const [p,w,companies]=await Promise.all([cloudClient.from('profiles').select('username').eq('id',uid).single(),cloudClient.from('wallets').select('cash').eq('user_id',uid).single(),cloudClient.from('companies').select('*').order('created_at',{ascending:false})]);
-    if(p.error)throw p.error;if(w.error)throw w.error;if(companies.error)throw companies.error;
-    cloudProfile=p.data;cloudWallet=w.data;cloudCompanies=companies.data||[];
+    const rs=await Promise.all([
+      cloudClient.from('profiles').select('username').eq('id',uid).single(),
+      cloudClient.from('wallets').select('cash').eq('user_id',uid).single(),
+      cloudClient.from('companies').select('*').order('created_at',{ascending:false}),
+      cloudClient.from('tokens').select('id,company_id,name,ticker,last_price,total_supply').eq('is_listed',true),
+      cloudClient.from('holdings').select('token_id,amount').eq('user_id',uid),
+      cloudClient.from('market_orders').select('id,seller_id,token_id,remaining,price,tokens(name,ticker)').eq('status','open'),
+      cloudClient.from('ipo_offerings').select('id,company_id,price,remaining_shares,companies(name,ticker,owner_id)').eq('status','open'),
+      cloudClient.rpc('get_global_leaderboard')
+    ]);
+    for(const x of rs){if(x.error)throw x.error;}
+    cloudProfile=rs[0].data;cloudWallet=rs[1].data;cloudCompanies=rs[2].data||[];cloudTokens=rs[3].data||[];cloudHoldings=rs[4].data||[];cloudOrders=rs[5].data||[];cloudIpos=rs[6].data||[];cloudRanks=rs[7].data||[];
     const el=document.getElementById('cloudBalance');el.hidden=false;el.textContent='ONLINE · '+fmt(cloudWallet.cash);
     document.getElementById('profileButton').textContent=(cloudProfile.username||'U').slice(0,1).toUpperCase();
   }
@@ -367,7 +376,7 @@
       '<div class="notice" style="margin-top:15px">CRIPTO — экономический симулятор. Все балансы, цены, налоги, инвесторы и биржи вымышлены. Игра не подключается к блокчейнам и не принимает реальные платежи.</div>';
   }
 
-  const PAGE_RENDERERS={market:marketPage,create:createPage,portfolio:portfolioPage,analytics:analyticsPage,investors:investorsPage,government:governmentPage,exchanges:exchangesPage,economy:economyPage,companies:companiesPage,settings:settingsPage};
+  const PAGE_RENDERERS={market:marketPage,create:createPage,portfolio:portfolioPage,analytics:analyticsPage,investors:investorsPage,government:governmentPage,exchanges:exchangesPage,economy:economyPage,companies:companiesPage,p2p:p2pPage,ipo:ipoPage,leaderboard:globalLeaderboardPage,settings:settingsPage};
   function render() {
     setupNavigation();
     const view=document.getElementById('view');
@@ -427,6 +436,9 @@
     const button=event.target.closest('button,[data-page],label[for="importSave"]');
     if(!button)return;
     if(button.dataset.page){event.preventDefault();go(button.dataset.page);return}
+    if(button.dataset.buyOrder){try{const {error}=await cloudClient.rpc('buy_market_order',{p_order_id:button.dataset.buyOrder,p_quantity:Number(button.dataset.quantity)});if(error)throw error;await syncOnline();notify('Сделка исполнена.')}catch(e){notify(e.message)}return}
+    if(button.dataset.cancelOrder){try{const {error}=await cloudClient.rpc('cancel_sell_order',{p_order_id:button.dataset.cancelOrder});if(error)throw error;await syncOnline();notify('Ордер снят.')}catch(e){notify(e.message)}return}
+    if(button.dataset.buyIpo){try{const {error}=await cloudClient.rpc('buy_ipo',{p_offering_id:button.dataset.buyIpo,p_shares:Number(button.dataset.shares)});if(error)throw error;await syncOnline();notify('Акции приобретены.')}catch(e){notify(e.message)}return}
     if(button.id==='openAccount'){document.getElementById('accountModal').showModal();return}
     if(button.id==='authSwitch'){authMode=authMode==='login'?'signup':'login';const reg=authMode==='signup';document.getElementById('authTitle').textContent=reg?'Регистрация':'Вход';document.getElementById('authUsernameWrap').hidden=!reg;document.getElementById('authUsername').required=reg;document.getElementById('authSubmit').textContent=reg?'Зарегистрироваться':'Войти';document.getElementById('authSwitch').textContent=reg?'Уже есть аккаунт? Войти':'Создать аккаунт';return}
     if(button.id==='closeAccount'){document.getElementById('accountModal').close();return}
@@ -513,6 +525,10 @@
     }
   });
   document.getElementById('authForm').addEventListener('submit',async event=>{event.preventDefault();const email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value,username=document.getElementById('authUsername').value.trim();try{const result=authMode==='signup'?await cloudClient.auth.signUp({email,password,options:{data:{username}}}):await cloudClient.auth.signInWithPassword({email,password});if(result.error)throw result.error;if(authMode==='signup'&&!result.data.session){notify('Проверь почту для подтверждения регистрации.');return}if(result.data.user){cloudUser=result.data.user;await syncOnline();document.getElementById('accountModal').close();}}catch(e){notify(e.message)}});
+  document.addEventListener('submit',async event=>{
+    if(event.target.id==='sellOrderForm'){event.preventDefault();try{const {error}=await cloudClient.rpc('place_sell_order',{p_token_id:document.getElementById('orderToken').value,p_quantity:Number(document.getElementById('orderQuantity').value),p_price:Number(document.getElementById('orderPrice').value)});if(error)throw error;await syncOnline();notify('Ордер выставлен.')}catch(e){notify(e.message)}}
+    if(event.target.id==='ipoCreateForm'){event.preventDefault();try{const {error}=await cloudClient.rpc('create_ipo',{p_company_id:document.getElementById('ipoCompany').value,p_price:Number(document.getElementById('ipoPrice').value),p_shares:Number(document.getElementById('ipoShares').value)});if(error)throw error;await syncOnline();notify('IPO опубликовано.')}catch(e){notify(e.message)}}
+  });
   document.addEventListener('input',event=>{if(event.target.id==='tradeAmount')updateTradeEstimate()});
   document.addEventListener('change',async event=>{
     if(event.target.id!=='importSave'||!event.target.files?.[0])return;
@@ -533,6 +549,22 @@
     if(!cloudUser)return pageHeader('Компании игроков','Общая экономика CRIPTO')+'<section class="card empty-state">Войди, чтобы увидеть компании. <button class="button" id="openAccount">Войти</button></section>';
     return pageHeader('Компании игроков','Проекты общей экономики')+'<section class="card">'+(cloudCompanies.length?cloudCompanies.map(c=>'<div class="contract-row"><b>'+esc(c.name)+'</b><span>'+esc(c.ticker)+' · Репутация '+c.reputation+'</span></div>').join(''):'Пока нет компаний.')+'</section>';
   }
+
+  function p2pPage(){
+    if(!cloudUser)return pageHeader('P2P-рынок','Торговля между игроками')+'<section class="card empty-state">Войди, чтобы торговать. <button class="button" id="openAccount">Войти</button></section>';
+    const owned=cloudTokens.filter(t=>Number(cloudHoldings.find(h=>h.token_id===t.id)?.amount)>0);
+    return pageHeader('P2P-рынок','Прямые сделки игроков · комиссия 0,5%')+'<section class="card"><h2>Выставить ордер</h2><form id="sellOrderForm" class="field-grid"><div class="field full"><label>Токен</label><select id="orderToken">'+owned.map(t=>'<option value="'+t.id+'">'+esc(t.name)+' · '+esc(t.ticker)+'</option>').join('')+'</select></div><div class="field"><label>Количество</label><input id="orderQuantity" type="number" min="0.0001" step="0.0001" required></div><div class="field"><label>Цена за токен</label><input id="orderPrice" type="number" min="0.0001" step="0.0001" required></div><button class="button" type="submit" '+(!owned.length?'disabled':'')+'>Разместить</button></form></section><section class="card">'+(cloudOrders.length?cloudOrders.map(o=>'<div class="contract-row"><span>'+esc(o.tokens?.name||'Token')+' · '+number(o.remaining)+' шт. · '+fmt(o.price)+'</span>'+(o.seller_id===cloudUser.id?'<button class="button button-outline button-small" data-cancel-order="'+o.id+'">Снять</button>':'<button class="button button-small" data-buy-order="'+o.id+'" data-quantity="'+o.remaining+'">Купить всё</button>')+'</div>').join(''):'<div class="empty-state">Открытых ордеров пока нет.</div>')+'</section>';
+  }
+  function ipoPage(){
+    if(!cloudUser)return pageHeader('IPO','Публичные размещения')+'<section class="card empty-state">Войди, чтобы участвовать. <button class="button" id="openAccount">Войти</button></section>';
+    const mine=cloudCompanies.filter(c=>c.owner_id===cloudUser.id);
+    return pageHeader('IPO','Публичное размещение акций')+'<section class="card"><h2>Открыть IPO</h2><form id="ipoCreateForm" class="field-grid"><div class="field full"><label>Компания</label><select id="ipoCompany">'+mine.map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('')+'</select></div><div class="field"><label>Цена акции</label><input id="ipoPrice" type="number" min="0.01" step="0.01" value="1"></div><div class="field"><label>Количество акций</label><input id="ipoShares" type="number" min="1" max="1000000" value="1000"></div><button class="button" type="submit" '+(!mine.length?'disabled':'')+'>Опубликовать IPO</button></form></section><section class="card">'+(cloudIpos.length?cloudIpos.map(o=>'<div class="contract-row"><span>'+esc(o.companies?.name||'Компания')+' · '+number(o.remaining_shares)+' акций · '+fmt(o.price)+'</span><button class="button button-small" data-buy-ipo="'+o.id+'" data-shares="'+o.remaining_shares+'" '+(o.companies?.owner_id===cloudUser.id?'disabled':'')+'>Купить всё</button></div>').join(''):'<div class="empty-state">Открытых IPO нет.</div>')+'</section>';
+  }
+  function globalLeaderboardPage(){
+    if(!cloudUser)return pageHeader('Рейтинг','Топ игроков CRIPTO')+'<section class="card empty-state">Войди, чтобы увидеть рейтинг. <button class="button" id="openAccount">Войти</button></section>';
+    return pageHeader('Глобальный рейтинг','Игроки по стоимости активов')+'<section class="card table-wrap"><table><thead><tr><th>Место</th><th>Игрок</th><th>Компании</th><th>Сделки</th><th>Капитал</th></tr></thead><tbody>'+cloudRanks.map((x,i)=>'<tr><td>#'+(i+1)+'</td><td>'+esc(x.username)+'</td><td>'+x.company_count+'</td><td>'+x.trade_count+'</td><td>'+fmt(x.net_worth)+'</td></tr>').join('')+'</tbody></table></section>';
+  }
+
   // Offline income is credited from the previous saved timestamp, capped to seven days.
   accrueOffline();
   render();
