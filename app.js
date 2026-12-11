@@ -57,7 +57,8 @@
       game.created=Array.isArray(raw.created)?raw.created.map(c=>({...c,owned:Number(c.owned)||0,level:Math.max(1,Number(c.level)||1),history:Array.isArray(c.history)&&c.history.length?c.history:seedHistory(c.price||1)})):[];
       game.transactions=Array.isArray(raw.transactions)?raw.transactions:[];
       game.listings=Array.isArray(raw.listings)?raw.listings:[];
-      game.lastSeen=Number(raw.lastSeen)||now();\n      game.lastIncomeAt=Number(raw.lastIncomeAt)||game.lastSeen;
+      game.lastSeen=Number(raw.lastSeen)||now();
+      game.lastIncomeAt=Number(raw.lastIncomeAt)||game.lastSeen;
       game.lastMarketTick=Number(raw.lastMarketTick)||now();
       game.reputation=Number(raw.reputation)||10;
       game.taxRate=raw.contract?2:(Number(raw.taxRate)||5);
