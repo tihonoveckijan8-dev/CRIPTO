@@ -136,3 +136,43 @@ th{color:#929daf}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+
+/* Trading terminal layout — UI-only; existing data and trade handlers remain authoritative. */
+.terminal-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,.82fr);gap:16px;align-items:stretch}
+.terminal-chart-card,.terminal-ticket{min-width:0}
+.terminal-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.eyebrow{font-size:10px;font-weight:750;letter-spacing:1.35px;color:#8290a5;margin-bottom:6px}
+.terminal-panel-head h2,.terminal-company h2{margin:0;font-size:17px}
+.terminal-live{font-size:10px;color:#a8b5c8;border:1px solid #2b394d;border-radius:20px;padding:7px 10px;white-space:nowrap}
+.terminal-live i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#21c995;margin-right:6px}
+.terminal-asset-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:18px 0 12px}
+.terminal-price-row{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.terminal-price{font-size:30px;font-weight:800;letter-spacing:-1px}
+.terminal-change{font-size:12px;font-weight:750;padding:7px 9px;border-radius:8px;background:#172332}
+.terminal-ranges{margin:15px 0 0;justify-content:flex-end}
+.terminal-chart-card .chart-price,.terminal-chart-card .mini:not(.chart-legend *){display:none}
+.terminal-chart-card .chart-wrap{height:250px;margin-top:8px}
+.terminal-chart-card .chart-legend{font-size:10px}
+.terminal-ticket{display:flex;flex-direction:column;gap:17px}
+.terminal-fee{font-size:10px;color:#9eabc0;border:1px solid #2b394d;padding:6px 8px;border-radius:8px;white-space:nowrap}
+.terminal-selected-asset{display:flex;align-items:center;gap:11px;padding:13px;background:#151f2c;border:1px solid #29364a;border-radius:12px}
+.terminal-selected-asset .coin-icon{flex:0 0 40px}
+.terminal-selected-asset strong{margin-left:auto;font-size:14px;white-space:nowrap}
+.terminal-ticket-note{font-size:12px;color:#929daf;line-height:1.6}
+.terminal-ticket-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.terminal-ticket-actions button{padding:13px 10px}
+.terminal-buy{background:#087d62;border-color:#159b79}
+.terminal-buy:hover{background:#099873;border-color:#21bd94}
+.terminal-sell{background:#2b1c2a;border-color:#694052;color:#ffb1bd}
+.terminal-ticket-foot{display:flex;justify-content:space-between;gap:10px;padding-top:12px;border-top:1px solid #263142;color:#929daf;font-size:11px}
+.terminal-ticket-foot b{color:#eef2fa;font-size:12px}
+.terminal-lower-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,.85fr);gap:18px;margin-top:23px;align-items:start}
+.terminal-lower-grid>.section{min-width:0}
+.terminal-orderbook{padding:8px 14px}
+.terminal-company{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,.5fr) auto;gap:20px;align-items:center;margin-top:22px}
+.terminal-company p{margin:8px 0 0;max-width:560px;font-size:12px;line-height:1.6}
+.terminal-company-metric strong{display:block;font-size:25px}
+.terminal-company-metric span,.terminal-company-metric small{font-size:10px;color:#929daf}
+.terminal-company-metric .progress{margin:8px 0 5px}
+@media(max-width:980px){.terminal-grid{grid-template-columns:1fr}.terminal-ticket{gap:13px}.terminal-lower-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:650px){.terminal-lower-grid{grid-template-columns:1fr}.terminal-company{grid-template-columns:1fr;gap:12px}.terminal-company>.button{width:100%}.terminal-chart-card .chart-wrap{height:205px}.terminal-price{font-size:26px}.terminal-panel-head h2{font-size:16px}}
