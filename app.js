@@ -340,7 +340,7 @@
     const palette=['#4f83ff','#21c995','#a78bfa','#f4b65f','#e879a8','#46b8d5','#9aa8bd'];
     let offset=0;
     const slices=assets.map((c,i)=>{
-      const share=value>0?c.marketValue/value*100:0;
+      const share=allocationTotal>0?c.marketValue/allocationTotal*100:0;
       const segment=palette[i%palette.length]+' '+offset.toFixed(2)+'% '+(offset+share).toFixed(2)+'%';
       offset+=share;
       return {coin:c,share,color:palette[i%palette.length],segment};
