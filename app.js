@@ -574,6 +574,8 @@
   const PAGE_RENDERERS={market:marketPage,create:createPage,portfolio:portfolioPage,analytics:analyticsPage,achievements:achievementsPage,investors:investorsPage,government:governmentPage,exchanges:exchangesPage,economy:economyPage,companies:companiesPage,p2p:p2pPage,ipo:ipoPage,leaderboard:globalLeaderboardPage,settings:settingsPage};
 
   function achievementsPage(){
+    const day=new Date();const dayKey=day.getFullYear()+'-'+(day.getMonth()+1)+'-'+day.getDate();
+    if(state.dailyTaskDate!==dayKey){state.dailyTaskDate=dayKey;state.dailyTaskClaims=[];save();}
     const defs=[
       {id:'trade1',name:'Первая сделка',goal:1,value:state.transactions.filter(t=>t.type==='Покупка'||t.type==='Продажа').length,reward:100},
       {id:'founder',name:'Основатель',goal:1,value:state.created.length,reward:250},
@@ -646,8 +648,25 @@
     const button=event.target.closest('button,[data-page],label[for="importSave"]');
     if(!button)return;
     if(button.dataset.page){event.preventDefault();go(button.dataset.page);return}
-    if(button.dataset.claimAchievement){const x={trade1:100,founder:250,capital:750,rep:400}[button.dataset.claimAchievement];if(!x||state.achievementClaims.includes(button.dataset.claimAchievement))return;state.achievementClaims.push(button.dataset.claimAchievement);state.cash+=x;record('Награда за достижение',x,button.dataset.claimAchievement);save();render();notify('Награда получена: '+fmt(x));return}
-    if(button.dataset.claimDaily){const x={dtrade:120,dproject:180}[button.dataset.claimDaily];if(!x||state.dailyTaskClaims.includes(button.dataset.claimDaily))return;state.dailyTaskClaims.push(button.dataset.claimDaily);state.cash+=x;record('Награда за задание',x,button.dataset.claimDaily);save();render();notify('Награда получена: '+fmt(x));return}
+    if(button.dataset.claimAchievement){
+      const id=button.dataset.claimAchievement;
+      const trades=state.transactions.filter(t=>t.type==='Покупка'||t.type==='Продажа').length;
+      const eligible={trade1:trades>=1,founder:state.created.length>=1,capital:totalWealth()>=10000,rep:state.reputation>=50};
+      const rewards={trade1:100,founder:250,capital:750,rep:400};
+      if(!Object.prototype.hasOwnProperty.call(rewards,id)||!eligible[id]||state.achievementClaims.includes(id))return;
+      state.achievementClaims.push(id);state.cash+=rewards[id];record('Награда за достижение',rewards[id],id);save();render();notify('Награда получена: '+fmt(rewards[id]));return;
+    }
+    if(button.dataset.claimDaily){
+      const d=new Date();const key=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+      if(state.dailyTaskDate!==key){state.dailyTaskDate=key;state.dailyTaskClaims=[];}
+      const start=new Date();start.setHours(0,0,0,0);
+      const tx=state.transactions.filter(t=>(Number(t.time)||0)>=start.getTime());
+      const trades=tx.filter(t=>t.type==='Покупка'||t.type==='Продажа').length;
+      const growth=tx.some(t=>String(t.type).startsWith('Улучшение')||String(t.type).startsWith('Запуск'));
+      const id=button.dataset.claimDaily,eligible={dtrade:trades>=2,dproject:growth},rewards={dtrade:120,dproject:180};
+      if(!Object.prototype.hasOwnProperty.call(rewards,id)||!eligible[id]||state.dailyTaskClaims.includes(id))return;
+      state.dailyTaskClaims.push(id);state.cash+=rewards[id];record('Награда за задание',rewards[id],id);save();render();notify('Награда получена: '+fmt(rewards[id]));return;
+    }
     if(button.dataset.marketSide){
       if(!cloudUser){notify('Войди в аккаунт для торговли на общем рынке.');return}
       const ticker=button.dataset.marketTicker,side=button.dataset.marketSide;
