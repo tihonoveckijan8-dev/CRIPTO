@@ -166,7 +166,7 @@
   }
   function setupNavigation() {
     document.getElementById('sidebarNav').innerHTML=navMarkup(NAV);
-    document.getElementById('mobileNav').innerHTML=navMarkup(NAV.slice(0,4));
+    document.getElementById('mobileNav').innerHTML=navMarkup(NAV);
   }
   function chartMarkup(coin) {
     return '<div class="chart-price blue">'+fmt(coin.price)+'</div><div class="mini">'+esc(coin.name)+' / USD · '+(coin.change>=0?'<span class="positive">▲ +':'<span class="negative">▼ ')+number(coin.change)+'%</span></div><div class="chart-wrap"><canvas id="priceChart" aria-label="График цены '+esc(coin.name)+'"></canvas></div><div class="chart-legend"><span>Старые сделки</span><span>Текущая цена</span></div>';
