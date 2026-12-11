@@ -4,6 +4,8 @@
   const STORAGE_KEY = 'cripto_save';
   const STARTING_CASH = 2000;
   const TICK_MS = 30000;
+  const cloudClient=window.supabase?.createClient('https://cqvjdspcahblvpiqugcv.supabase.co','sb_publishable_zvphrXMmni27BQHJ5JZk5Q_ABNr7SvD');
+  let cloudUser=null,cloudProfile=null,cloudWallet=null,authMode='login';
   const MAX_OFFLINE_MS = 7 * 24 * 60 * 60 * 1000;
   const fmt = value => new Intl.NumberFormat('ru-RU', {minimumFractionDigits:2, maximumFractionDigits:2}).format(Number(value) || 0) + ' $';
   const number = value => new Intl.NumberFormat('ru-RU', {maximumFractionDigits:2}).format(Number(value) || 0);
@@ -84,6 +86,27 @@
   let lastRender=0;
 
   function allCoins(){return [...state.coins,...state.created];}
+  async function syncOnline(){
+    if(!cloudUser)return;
+    const uid=cloudUser.id;
+    const p=await cloudClient.from('profiles').select('username').eq('id',uid).single();
+    const w=await cloudClient.from('wallets').select('cash').eq('user_id',uid).single();
+    if(p.error)throw p.error;if(w.error)throw w.error;
+    cloudProfile=p.data;cloudWallet=w.data;
+    const el=document.getElementById('cloudBalance');el.hidden=false;el.textContent='ONLINE · '+fmt(cloudWallet.cash);
+    document.getElementById('profileButton').textContent=(cloudProfile.username||'U').slice(0,1).toUpperCase();
+  }
+  async function initOnline(){
+    if(!cloudClient)return;
+    const s=await cloudClient.auth.getSession();
+    if(s.data.session){cloudUser=s.data.session.user;try{await syncOnline()}catch(e){notify(e.message)}}
+    cloudClient.auth.onAuthStateChange((_event,session)=>setTimeout(async()=>{
+      cloudUser=session?.user||null;
+      if(cloudUser){try{await syncOnline();notify('Аккаунт подключён.')}catch(e){notify(e.message)}}
+      else{cloudProfile=null;cloudWallet=null;document.getElementById('cloudBalance').hidden=true;document.getElementById('profileButton').textContent='U';}
+    },0));
+  }
+
   function coinById(id){return allCoins().find(c=>c.id===id);}
   function portfolioValue(){return allCoins().reduce((sum,c)=>sum+c.owned*c.price,0);}
   function totalWealth(){return state.cash+portfolioValue();}
@@ -401,10 +424,14 @@
     save();document.getElementById('tradeModal').close();pendingTrade=null;render();
   }
 
-  document.addEventListener('click',event=>{
+  document.addEventListener('click',async event=>{
     const button=event.target.closest('button,[data-page],label[for="importSave"]');
     if(!button)return;
     if(button.dataset.page){event.preventDefault();go(button.dataset.page);return}
+    if(button.id==='openAccount'){document.getElementById('accountModal').showModal();return}
+    if(button.id==='authSwitch'){authMode=authMode==='login'?'signup':'login';const reg=authMode==='signup';document.getElementById('authTitle').textContent=reg?'Регистрация':'Вход';document.getElementById('authUsernameWrap').hidden=!reg;document.getElementById('authUsername').required=reg;document.getElementById('authSubmit').textContent=reg?'Зарегистрироваться':'Войти';document.getElementById('authSwitch').textContent=reg?'Уже есть аккаунт? Войти':'Создать аккаунт';return}
+    if(button.id==='closeAccount'){document.getElementById('accountModal').close();return}
+    if(button.id==='signOut'){await cloudClient.auth.signOut();document.getElementById('accountModal').close();return}
     if(button.dataset.range){selectedRange=Number(button.dataset.range);render();return}
     if(button.dataset.chartCoin){activeChartCoin=button.dataset.chartCoin;render();return}
     if(button.dataset.trade){openTrade(button.dataset.trade,button.dataset.coin);return}
@@ -485,6 +512,7 @@
       state=newGame();save();go('market');notify('Новая игра начата. Стартовый баланс — 2 000 $.');return;
     }
   });
+  document.getElementById('authForm').addEventListener('submit',async event=>{event.preventDefault();const email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value,username=document.getElementById('authUsername').value.trim();try{const result=authMode==='signup'?await cloudClient.auth.signUp({email,password,options:{data:{username}}}):await cloudClient.auth.signInWithPassword({email,password});if(result.error)throw result.error;if(authMode==='signup'&&!result.data.session){notify('Проверь почту для подтверждения регистрации.');return}if(result.data.user){cloudUser=result.data.user;await syncOnline();document.getElementById('accountModal').close();}}catch(e){notify(e.message)}});
   document.addEventListener('input',event=>{if(event.target.id==='tradeAmount')updateTradeEstimate()});
   document.addEventListener('change',async event=>{
     if(event.target.id!=='importSave'||!event.target.files?.[0])return;
@@ -495,13 +523,15 @@
     }catch(error){notify(error.message||'Не удалось импортировать сохранение.')}
     event.target.value='';
   });
-  document.getElementById('profileButton').addEventListener('click',()=>go('settings'));
+  document.getElementById('profileButton').addEventListener('click',()=>{if(cloudUser){document.getElementById('authMember').hidden=false;document.getElementById('authUsernameWrap').hidden=true;document.getElementById('authEmail').hidden=true;document.getElementById('authPassword').hidden=true;document.getElementById('authSubmit').hidden=true;document.getElementById('authSwitch').hidden=true;document.getElementById('authTitle').textContent='Твой аккаунт';document.getElementById('authMemberInfo').textContent=cloudProfile.username+' · '+fmt(cloudWallet.cash);}else{document.getElementById('authMember').hidden=true;document.getElementById('authEmail').hidden=false;document.getElementById('authPassword').hidden=false;document.getElementById('authSubmit').hidden=false;document.getElementById('authSwitch').hidden=false;document.getElementById('authUsernameWrap').hidden=true;authMode='login';}document.getElementById('accountModal').showModal();});
+  document.getElementById('closeAccount').addEventListener('click',()=>document.getElementById('accountModal').close());
   document.getElementById('tradeModal').addEventListener('close',()=>{pendingTrade=null});
   window.addEventListener('resize',()=>{if(currentPage==='market')requestAnimationFrame(drawChart)});
 
   // Offline income is credited from the previous saved timestamp, capped to seven days.
   accrueOffline();
   render();
+  initOnline();
   setInterval(()=>{marketLoop();},TICK_MS);
   setInterval(()=>{if(currentPage==='economy')render();},15000);
   setInterval(()=>{earnPassive();if(currentPage==='portfolio'||currentPage==='analytics')render();},60000);
