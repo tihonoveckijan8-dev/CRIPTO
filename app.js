@@ -42,7 +42,7 @@
       version:2, playerName:'Трейдер', cash:STARTING_CASH, coins:BASE_COINS.map(c=>({...c,owned:0,history:seedHistory(c.price),volume:0,dayOpen:c.price})),
       created:[], transactions:[{type:'Стартовый капитал',amount:STARTING_CASH,detail:'Новый аккаунт',time:now()}],
       listings:[], taxRate:5, contract:false, reputation:10, totalEarned:0, totalTax:0,
-      lastSeen:now(),lastMarketTick:now(),investorOffers:[],investorCooldown:0, marketVolume:0
+      lastSeen:now(),lastIncomeAt:now(),lastMarketTick:now(),investorOffers:[],investorCooldown:0, marketVolume:0
     };
   }
   function loadGame() {
@@ -57,7 +57,7 @@
       game.created=Array.isArray(raw.created)?raw.created.map(c=>({...c,owned:Number(c.owned)||0,level:Math.max(1,Number(c.level)||1),history:Array.isArray(c.history)&&c.history.length?c.history:seedHistory(c.price||1)})):[];
       game.transactions=Array.isArray(raw.transactions)?raw.transactions:[];
       game.listings=Array.isArray(raw.listings)?raw.listings:[];
-      game.lastSeen=Number(raw.lastSeen)||now();
+      game.lastSeen=Number(raw.lastSeen)||now();\n      game.lastIncomeAt=Number(raw.lastIncomeAt)||game.lastSeen;
       game.lastMarketTick=Number(raw.lastMarketTick)||now();
       game.reputation=Number(raw.reputation)||10;
       game.taxRate=raw.contract?2:(Number(raw.taxRate)||5);
@@ -102,7 +102,7 @@
     return .0015 + Math.max(0,coin.level-1)*.0015;
   }
   function accrueOffline() {
-    const elapsed=Math.max(0,Math.min(MAX_OFFLINE_MS,now()-(Number(state.lastSeen)||now())));
+    const elapsed=Math.max(0,Math.min(MAX_OFFLINE_MS,now()-(Number(state.lastIncomeAt)||Number(state.lastSeen)||now())));
     if(elapsed<1000)return;
     const days=elapsed/86400000;
     let gross=0;
@@ -116,7 +116,7 @@
     }
     const marketSteps=Math.min(240,Math.floor(elapsed/TICK_MS));
     for(let i=0;i<marketSteps;i++) moveMarket(false);
-    state.lastMarketTick=now();state.lastSeen=now();save();
+    state.lastMarketTick=now();state.lastIncomeAt=now();state.lastSeen=now();save();
   }
   function moveMarket(renderAfter=true) {
     allCoins().forEach(coin=>{
@@ -142,7 +142,7 @@
     }
   }
   function earnPassive() {
-    const elapsed=Math.max(0,Math.min(6*60*60*1000,now()-(state.lastSeen||now())));
+    const elapsed=Math.max(0,Math.min(6*60*60*1000,now()-(state.lastIncomeAt||state.lastSeen||now())));
     if(elapsed<60000)return;
     const days=elapsed/86400000;
     let gross=0;
