@@ -20,7 +20,7 @@
   const NAV = [
     ['market','⌂','Биржа'],['create','＋','Создать'],['portfolio','▣','Портфель'],
     ['analytics','▥','Аналитика'],['investors','♙','Инвесторы'],['government','⚖','Налоги'],
-    ['exchanges','⇄','Биржи'],['settings','⚙','Настройки']
+    ['exchanges','⇄','Биржи'],['economy','▤','Экономика'],['settings','⚙','Настройки']
   ];
   const EXCHANGES = [
     {name:'CRIPTO Global',fee:0,reach:100,icon:'🌐'},
@@ -42,7 +42,8 @@
       version:2, playerName:'Трейдер', cash:STARTING_CASH, coins:BASE_COINS.map(c=>({...c,owned:0,history:seedHistory(c.price),volume:0,dayOpen:c.price})),
       created:[], transactions:[{type:'Стартовый капитал',amount:STARTING_CASH,detail:'Новый аккаунт',time:now()}],
       listings:[], taxRate:5, contract:false, reputation:10, totalEarned:0, totalTax:0,
-      lastSeen:now(),lastIncomeAt:now(),lastMarketTick:now(),investorOffers:[],investorCooldown:0, marketVolume:0
+      lastSeen:now(),lastIncomeAt:now(),lastMarketTick:now(),investorOffers:[],investorCooldown:0, marketVolume:0,
+      debt:0,debtUpdatedAt:now(),marketingLevel:0,marketingUntil:0,npcTrades:0,economyEvents:[],crisisUntil:0,crisisName:'',bankrupt:false
     };
   }
   function loadGame() {
@@ -66,6 +67,10 @@
       game.totalTax=Number(raw.totalTax)||0;
       game.cash=Math.max(0,Number(raw.cash)||0);
       game.investorOffers=Array.isArray(raw.investorOffers)?raw.investorOffers:[];
+      game.debt=Math.max(0,Number(raw.debt)||0);game.debtUpdatedAt=Number(raw.debtUpdatedAt)||now();
+      game.marketingLevel=Math.max(0,Number(raw.marketingLevel)||0);game.marketingUntil=Number(raw.marketingUntil)||0;
+      game.npcTrades=Math.max(0,Number(raw.npcTrades)||0);game.economyEvents=Array.isArray(raw.economyEvents)?raw.economyEvents:[];
+      game.crisisUntil=Number(raw.crisisUntil)||0;game.crisisName=String(raw.crisisName||'');game.bankrupt=Boolean(raw.bankrupt);
       return game;
     } catch { return newGame(); }
   }
@@ -119,6 +124,7 @@
     state.lastMarketTick=now();state.lastIncomeAt=now();state.lastSeen=now();save();
   }
   function moveMarket(renderAfter=true) {
+    economyTick();
     allCoins().forEach(coin=>{
       const before=coin.price;
       const sentiment=(Math.random()-.49)*coin.volatility/100;
@@ -233,6 +239,77 @@
       '<div class="grid split-grid"><section class="card"><h2>Рыночные цены</h2><div class="coin-list" style="margin-top:13px">'+allCoins().map(c=>'<div class="contract-row"><span>'+esc(c.icon)+' '+esc(c.name)+' <span class="mini">$'+esc(c.id)+'</span></span><b>'+fmt(c.price)+'</b></div>').join('')+'</div></section><section class="card"><h2>Доходность проектов</h2>'+(tokens.length?tokens.map(c=>'<div class="contract-row"><span>'+esc(c.name)+' · ур. '+c.level+'</span><b class="positive">'+(passiveRatePerDay(c)*100).toFixed(2)+'% / день</b></div>').join(''):'<div class="empty-state">Создай монету, чтобы увидеть доходность.</div>')+'</section></div>'+
       '<div class="section-head"><h2>Рыночная активность</h2></div><section class="card"><div class="grid stats-grid">'+stat('Условный объём торгов',fmt(state.marketVolume),'С момента запуска')+stat('Количество сделок',state.transactions.filter(t=>/Покупка|Продажа/.test(t.type)).length,'В истории')+stat('Налогов уплачено',fmt(state.totalTax),'В игровую казну')+stat('Листинги',state.listings.length+1,'Торговых площадок')+'</div></section>';
   }
+
+  function addEconomyEvent(title,detail,type='info') {
+    state.economyEvents.unshift({title,detail,time:now(),type});
+    state.economyEvents=state.economyEvents.slice(0,30);
+  }
+  function economyTick() {
+    const stamp=now(),elapsed=Math.max(0,stamp-(state.debtUpdatedAt||stamp));
+    if(state.debt>0&&elapsed>=60000) {
+      const interest=state.debt*(Math.pow(1.02,elapsed/86400000)-1);
+      if(interest>0.001){state.debt+=interest;state.debtUpdatedAt=stamp;}
+    }
+    const coins=allCoins();
+    if(coins.length) {
+      const orders=1+Math.floor(Math.random()*3);
+      for(let i=0;i<orders;i++) {
+        const coin=coins[Math.floor(Math.random()*coins.length)];
+        const buy=Math.random()<(state.marketingUntil>stamp ? .68 : .5);
+        const strength=(.00025+Math.random()*.0012)*(1+state.marketingLevel*.08);
+        coin.price=Math.max(.01,coin.price*(buy?1+strength:1-strength));
+        coin.change=(coin.change||0)+(buy?1:-1)*strength*100;
+        coin.history.push(coin.price);if(coin.history.length>120)coin.history.shift();
+        coin.volume=(coin.volume||0)+coin.price*(5+Math.random()*40);
+        state.marketVolume+=coin.price*(5+Math.random()*40);
+        state.npcTrades++;
+      }
+    }
+    RIVALS.forEach(r=>{r.cash=Math.max(100,r.cash*(1+(Math.random()-.46)*.003));r.rep=Math.max(10,Math.min(100,r.rep+(Math.random()-.5)*.15));});
+    if(!state.crisisUntil&&Math.random()<.0035) {
+      const crises=[
+        {name:'Рыночная паника',detail:'Игроки массово продают активы. Цены временно снижены.',factor:.94},
+        {name:'Бум институционального спроса',detail:'Крупные фонды входят на рынок. Цены временно растут.',factor:1.07},
+        {name:'Регуляторная проверка',detail:'Рынок нервничает из-за новых правил.',factor:.97}
+      ];
+      const crisis=crises[Math.floor(Math.random()*crises.length)];
+      state.crisisName=crisis.name;state.crisisUntil=stamp+180000;
+      coins.forEach(coin=>{coin.price=Math.max(.01,coin.price*crisis.factor);coin.history.push(coin.price);});
+      addEconomyEvent(crisis.name,crisis.detail,crisis.factor>1?'good':'warning');
+    } else if(state.crisisUntil&&stamp>=state.crisisUntil) {
+      addEconomyEvent('Кризис завершён','Рынок возвращается к обычной динамике.','good');
+      state.crisisUntil=0;state.crisisName='';
+    }
+    if(state.debt>0&&totalWealth()<Math.max(150,state.debt*.45)&&!state.bankrupt) {
+      state.bankrupt=true;state.debt=0;state.debtUpdatedAt=stamp;
+      state.reputation=Math.max(0,state.reputation-25);state.marketingLevel=0;state.marketingUntil=0;
+      addEconomyEvent('Банкротство компании','Долговая нагрузка превысила возможности бизнеса. Долг списан, репутация снижена.','warning');
+      record('Банкротство',0,'Долг списан; репутация снижена.');
+    }
+  }
+  function economyPage() {
+    const active=state.marketingUntil>now(),crisis=state.crisisUntil>now();
+    const loanLimit=Math.min(1800,500+state.reputation*13);
+    const campaigns=[
+      {id:'local',name:'Таргетированная реклама',cost:150,reach:'Небольшой охват',days:1,boost:1},
+      {id:'influencer',name:'Инфлюенсер-кампания',cost:400,reach:'Средний охват',days:2,boost:2},
+      {id:'global',name:'Глобальный запуск',cost:900,reach:'Максимальный охват',days:3,boost:4}
+    ];
+    return pageHeader('Экономика компании','Управляй спросом, финансами и рисками')+
+      '<div class="grid stats-grid">'+stat('Долг банку',fmt(state.debt),state.debt?'Процент: 2% в день':'Кредитов нет')+stat('Уровень маркетинга',state.marketingLevel,'Кампании: '+(active?'активны':'не активны'),true)+stat('Сделки NPC',number(state.npcTrades),'Автоматические ордера')+stat('Капитал после долга',fmt(totalWealth()-state.debt),'Чистая стоимость бизнеса')+'</div>'+
+      (crisis?'<div class="notice" style="border-color:#b77925;background:#38250855;margin-bottom:15px">⚠️ <b>'+esc(state.crisisName)+'</b> · событие завершится через '+Math.max(1,Math.ceil((state.crisisUntil-now())/1000))+' сек.</div>':'')+
+      (state.bankrupt?'<div class="notice" style="border-color:#b84b65;background:#3a122455;margin-bottom:15px">⚠️ Компания прошла через банкротство. Долг списан, но репутация и маркетинг снижены. Восстанови капитал и репутацию.</div>':'')+
+      '<div class="grid split-grid"><section class="card"><h2>📣 Маркетинговые кампании</h2><p class="muted">Продвижение увеличивает активность NPC-покупателей и спрос на твои токены. Эффект ограничен по времени.</p>'+
+      campaigns.map(x=>'<div class="contract-row"><div><b>'+x.name+'</b><div class="mini">'+x.reach+' · эффект '+x.days+' дн.</div></div><div style="text-align:right"><b>'+fmt(x.cost)+'</b><div><button class="button button-small" data-campaign="'+x.id+'" '+(state.cash<x.cost?'disabled':'')+'>Запустить</button></div></div></div>').join('')+
+      '<div class="mini" style="margin-top:12px">Текущий уровень продвижения: '+state.marketingLevel+' · '+(active?'кампания активна':'кампания не активна')+'</div></section>'+
+      '<section class="card"><h2>🏦 Банк и кредитование</h2><p class="muted">Игровой оборотный капитал. Проценты начисляются автоматически — 2% в день.</p>'+
+      '<div class="contract-row"><span>Доступный кредит</span><b>'+fmt(Math.max(0,loanLimit-state.debt))+'</b></div><div class="contract-row"><span>Текущая задолженность</span><b class="'+(state.debt?'negative':'positive')+'">'+fmt(state.debt)+'</b></div>'+
+      '<div class="actions"><button class="button" id="takeLoan" '+(state.debt>0||state.bankrupt?'disabled':'')+'>Получить '+fmt(loanLimit)+'</button><button class="button button-outline" id="repayLoan" '+(state.debt<=0||state.cash<=0?'disabled':'')+'>Погасить долг</button></div>'+
+      '<div class="mini" style="margin-top:12px">Лимит зависит от репутации. Погашение возможно частями.</div></section></div>'+
+      '<div class="section-head"><h2>🤖 Активность NPC-трейдеров</h2><span class="mini">Автоматический рынок</span></div><section class="card"><div class="grid stats-grid">'+stat('Ордера за игру',number(state.npcTrades),'Сделки NPC')+stat('Объём рынка',fmt(state.marketVolume),'Игроки и NPC')+stat('Конкурентов',RIVALS.length,'Симулируемые компании')+stat('Состояние рынка',crisis?'Нестабильно':'Обычное',crisis?state.crisisName:'Без активных событий')+'</div><div class="mini">NPC покупают и продают активы, влияя на котировки и объём торгов.</div></section>'+
+      '<div class="section-head"><h2>📰 Экономические события</h2></div><section class="card">'+(state.economyEvents.length?state.economyEvents.slice(0,12).map(e=>'<div class="contract-row"><div><b class="'+(e.type==='warning'?'negative':e.type==='good'?'positive':'')+'">'+esc(e.title)+'</b><div class="mini">'+esc(e.detail)+'</div></div><span class="mini">'+new Date(e.time).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+'</span></div>').join(''):'<div class="empty-state">Пока нет событий. Новости и кризисы появятся случайно.</div>')+'</section>';
+  }
+
   function investorsPage() {
     const projects=state.created;
     const offers=projects.map(c=>({coin:c,offer:c.price*(.94+Math.random()*.12),quantity:Math.max(50,Math.round(c.supply*.0002))}));
@@ -267,7 +344,7 @@
       '<div class="notice" style="margin-top:15px">CRIPTO — экономический симулятор. Все балансы, цены, налоги, инвесторы и биржи вымышлены. Игра не подключается к блокчейнам и не принимает реальные платежи.</div>';
   }
 
-  const PAGE_RENDERERS={market:marketPage,create:createPage,portfolio:portfolioPage,analytics:analyticsPage,investors:investorsPage,government:governmentPage,exchanges:exchangesPage,settings:settingsPage};
+  const PAGE_RENDERERS={market:marketPage,create:createPage,portfolio:portfolioPage,analytics:analyticsPage,investors:investorsPage,government:governmentPage,exchanges:exchangesPage,economy:economyPage,settings:settingsPage};
   function render() {
     setupNavigation();
     const view=document.getElementById('view');
@@ -331,6 +408,25 @@
     if(button.dataset.chartCoin){activeChartCoin=button.dataset.chartCoin;render();return}
     if(button.dataset.trade){openTrade(button.dataset.trade,button.dataset.coin);return}
     if(button.id==='confirmTrade'){event.preventDefault();executeTrade();return}
+    if(button.dataset.campaign){
+      const plans={local:{name:'Таргетированная реклама',cost:150,days:1,level:1},influencer:{name:'Инфлюенсер-кампания',cost:400,days:2,level:2},global:{name:'Глобальный запуск',cost:900,days:3,level:4}};
+      const plan=plans[button.dataset.campaign];if(!plan)return;
+      if(state.cash<plan.cost){notify('Недостаточно средств для кампании.');return}
+      state.cash-=plan.cost;state.marketingLevel=Math.min(20,state.marketingLevel+plan.level);state.marketingUntil=now()+plan.days*86400000;
+      state.reputation=Math.min(100,state.reputation+2);record('Маркетинг',-plan.cost,plan.name+' · '+plan.days+' дн.');
+      addEconomyEvent('Запущена кампания',plan.name+' усиливает спрос NPC на '+plan.days+' дн.','good');save();render();notify('Кампания запущена. Спрос усилен.');return;
+    }
+    if(button.id==='takeLoan'){
+      const limit=Math.min(1800,500+state.reputation*13);
+      if(state.debt>0||state.bankrupt){notify('Сейчас кредит недоступен.');return}
+      state.cash+=limit;state.debt=limit;state.debtUpdatedAt=now();record('Банковский кредит',limit,'Проценты: 2% в день');
+      addEconomyEvent('Получен кредит','Банк выдал '+fmt(limit)+' оборотных средств.','info');save();render();notify('Кредит зачислен: '+fmt(limit));return;
+    }
+    if(button.id==='repayLoan'){
+      const payment=Math.min(state.cash,state.debt);if(payment<=0){notify('Нет средств для погашения.');return}
+      state.cash-=payment;state.debt-=payment;record('Погашение кредита',-payment,'Остаток долга '+fmt(state.debt));
+      if(state.debt<.01)state.debt=0;save();render();notify('Погашено: '+fmt(payment));return;
+    }
     if(button.id==='launchCoin'){
       const name=document.getElementById('coinName').value.trim(),ticker=document.getElementById('coinTicker').value.trim().toUpperCase();
       const supply=Number(document.getElementById('coinSupply').value),icon=document.getElementById('coinIcon').value;
@@ -406,6 +502,7 @@
   accrueOffline();
   render();
   setInterval(()=>{marketLoop();},TICK_MS);
+  setInterval(()=>{if(currentPage==='economy')render();},15000);
   setInterval(()=>{earnPassive();if(currentPage==='portfolio'||currentPage==='analytics')render();},60000);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){accrueOffline();marketLoop();render()}else save()});
   window.addEventListener('pagehide',save);
