@@ -21,7 +21,7 @@
   ];
   const NAV = [
     ['market','⌂','Биржа'],['create','＋','Создать'],['portfolio','▣','Портфель'],
-    ['analytics','▥','Аналитика'],['investors','♙','Инвесторы'],['government','⚖','Налоги'],
+    ['analytics','▥','Аналитика'],['achievements','✦','Достижения'],['investors','♙','Инвесторы'],['government','⚖','Налоги'],
     ['exchanges','⇄','Биржи'],['economy','▤','Экономика'],['companies','▦','Компании'],['p2p','⇄','P2P-рынок'],['ipo','◈','IPO'],['leaderboard','♛','Рейтинг'],['settings','⚙','Настройки']
   ];
   const EXCHANGES = [
@@ -44,6 +44,7 @@
       version:2, playerName:'Трейдер', cash:STARTING_CASH, coins:BASE_COINS.map(c=>({...c,owned:0,history:seedHistory(c.price),volume:0,dayOpen:c.price})),
       created:[], transactions:[{type:'Стартовый капитал',amount:STARTING_CASH,detail:'Новый аккаунт',time:now()}],
       listings:[], taxRate:5, contract:false, reputation:10, totalEarned:0, totalTax:0,
+      achievementClaims:[], dailyTaskDate:'', dailyTaskClaims:[],
       lastSeen:now(),lastIncomeAt:now(),lastMarketTick:now(),investorOffers:[],investorCooldown:0, marketVolume:0,
       debt:0,debtUpdatedAt:now(),marketingLevel:0,marketingUntil:0,npcTrades:0,economyEvents:[],crisisUntil:0,crisisName:'',bankrupt:false
     };
@@ -59,6 +60,8 @@
       });
       game.created=Array.isArray(raw.created)?raw.created.map(c=>({...c,owned:Number(c.owned)||0,level:Math.max(1,Number(c.level)||1),volatility:Number(c.volatility)||Number(c.vol)||2.2,description:c.description||c.desc||'Твой проект',history:Array.isArray(c.history)&&c.history.length?c.history:seedHistory(c.price||1)})):[];
       game.transactions=Array.isArray(raw.transactions)?raw.transactions:[];
+      game.achievementClaims=Array.isArray(raw.achievementClaims)?raw.achievementClaims:[];
+      game.dailyTaskDate=String(raw.dailyTaskDate||'');game.dailyTaskClaims=Array.isArray(raw.dailyTaskClaims)?raw.dailyTaskClaims:[];
       game.listings=Array.isArray(raw.listings)?raw.listings:[];
       game.lastSeen=Number(raw.lastSeen)||now();
       game.lastIncomeAt=Number(raw.lastIncomeAt)||game.lastSeen;
@@ -568,7 +571,22 @@
       '<div class="notice" style="margin-top:15px">CRIPTO — экономический симулятор. Все балансы, цены, налоги, инвесторы и биржи вымышлены. Игра не подключается к блокчейнам и не принимает реальные платежи.</div>';
   }
 
-  const PAGE_RENDERERS={market:marketPage,create:createPage,portfolio:portfolioPage,analytics:analyticsPage,investors:investorsPage,government:governmentPage,exchanges:exchangesPage,economy:economyPage,companies:companiesPage,p2p:p2pPage,ipo:ipoPage,leaderboard:globalLeaderboardPage,settings:settingsPage};
+  const PAGE_RENDERERS={market:marketPage,create:createPage,portfolio:portfolioPage,analytics:analyticsPage,achievements:achievementsPage,investors:investorsPage,government:governmentPage,exchanges:exchangesPage,economy:economyPage,companies:companiesPage,p2p:p2pPage,ipo:ipoPage,leaderboard:globalLeaderboardPage,settings:settingsPage};
+
+  function achievementsPage(){
+    const defs=[
+      {id:'trade1',name:'Первая сделка',goal:1,value:state.transactions.filter(t=>t.type==='Покупка'||t.type==='Продажа').length,reward:100},
+      {id:'founder',name:'Основатель',goal:1,value:state.created.length,reward:250},
+      {id:'capital',name:'Капиталист',goal:10000,value:totalWealth(),reward:750},
+      {id:'rep',name:'Репутация',goal:50,value:state.reputation,reward:400}
+    ];
+    const today=new Date();today.setHours(0,0,0,0);
+    const tx=state.transactions.filter(t=>(Number(t.time)||0)>=today.getTime());
+    const daily=[{id:'dtrade',name:'Проведи две сделки',goal:2,value:tx.filter(t=>t.type==='Покупка'||t.type==='Продажа').length,reward:120},{id:'dproject',name:'Развивай свой проект',goal:1,value:tx.some(t=>String(t.type).startsWith('Улучшение')||String(t.type).startsWith('Запуск'))?1:0,reward:180}];
+    function list(items,isDaily){return items.map(x=>{const done=x.value>=x.goal,claimed=(isDaily?state.dailyTaskClaims:state.achievementClaims).includes(x.id);return '<article class="achievement-card"><div><b>'+x.name+'</b><p>'+number(Math.min(x.value,x.goal))+' / '+number(x.goal)+' · награда '+fmt(x.reward)+'</p><div class="achievement-progress"><i style="width:'+Math.min(100,x.value/x.goal*100)+'%"></i></div></div><button class="button button-small" data-'+(isDaily?'claim-daily':'claim-achievement')+'="'+x.id+'" '+(!done||claimed?'disabled':'')+'>'+(claimed?'Получено':done?'Забрать':'В процессе')+'</button></article>';}).join('');}
+    return pageHeader('Достижения','Ежедневные задания и долгосрочные цели')+'<h2 class="achievement-heading">Ежедневные задания</h2><section class="achievement-list">'+list(daily,true)+'</section><h2 class="achievement-heading">Карьерные достижения</h2><section class="achievement-list">'+list(defs,false)+'</section>';
+  }
+
   function render() {
     setupNavigation();
     const view=document.getElementById('view');
@@ -628,6 +646,8 @@
     const button=event.target.closest('button,[data-page],label[for="importSave"]');
     if(!button)return;
     if(button.dataset.page){event.preventDefault();go(button.dataset.page);return}
+    if(button.dataset.claimAchievement){const x={trade1:100,founder:250,capital:750,rep:400}[button.dataset.claimAchievement];if(!x||state.achievementClaims.includes(button.dataset.claimAchievement))return;state.achievementClaims.push(button.dataset.claimAchievement);state.cash+=x;record('Награда за достижение',x,button.dataset.claimAchievement);save();render();notify('Награда получена: '+fmt(x));return}
+    if(button.dataset.claimDaily){const x={dtrade:120,dproject:180}[button.dataset.claimDaily];if(!x||state.dailyTaskClaims.includes(button.dataset.claimDaily))return;state.dailyTaskClaims.push(button.dataset.claimDaily);state.cash+=x;record('Награда за задание',x,button.dataset.claimDaily);save();render();notify('Награда получена: '+fmt(x));return}
     if(button.dataset.marketSide){
       if(!cloudUser){notify('Войди в аккаунт для торговли на общем рынке.');return}
       const ticker=button.dataset.marketTicker,side=button.dataset.marketSide;
