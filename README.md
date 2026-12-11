@@ -12,7 +12,7 @@ The three application files are intentionally kept separate. The root also conta
 
 ## Play locally
 
-Open `index.html` in a modern browser. No build step, backend, account, wallet, API key, or external dependency is required.
+Open `index.html` in a modern browser. The single-player simulator runs without a build step or account. Multiplayer features require an internet connection and a CRIPTO account.
 
 ## Publish with GitHub Pages
 
@@ -49,4 +49,4 @@ The original offline simulator save remains local to the browser. The multiplaye
 
 ## Important
 
-CRIPTO is an entertainment simulator only. It does not connect to real exchanges or blockchains, execute real trades, custody assets, or process payments. All prices, investors, contracts, taxes, and balances are fictional and stored in the browser's local storage.
+CRIPTO is an entertainment simulator only. It does not connect to real exchanges or blockchains, execute real trades, custody assets, or process payments. All prices, investors, contracts, taxes, and balances are fictional. Single-player progress is stored in browser local storage; multiplayer wallets and transactions are stored in the CRIPTO Supabase database.
