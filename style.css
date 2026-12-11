@@ -176,3 +176,65 @@ th{color:#929daf}
 .terminal-company-metric .progress{margin:8px 0 5px}
 @media(max-width:980px){.terminal-grid{grid-template-columns:1fr}.terminal-ticket{gap:13px}.terminal-lower-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:650px){.terminal-lower-grid{grid-template-columns:1fr}.terminal-company{grid-template-columns:1fr;gap:12px}.terminal-company>.button{width:100%}.terminal-chart-card .chart-wrap{height:205px}.terminal-price{font-size:26px}.terminal-panel-head h2{font-size:16px}}
+
+
+/* Portfolio dashboard — visual layer over existing game state and transaction handlers. */
+.portfolio-overview{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,.9fr);gap:14px;margin-bottom:16px}
+.portfolio-total{padding:24px 26px;background:linear-gradient(125deg,#14233a,#101722 72%);border:1px solid #2b3d5a;border-radius:17px;box-shadow:var(--shadow);min-width:0}
+.portfolio-total-value{font-size:clamp(30px,4vw,43px);font-weight:820;letter-spacing:-1.8px;margin:5px 0}
+.portfolio-total-caption{display:flex;align-items:center;gap:7px;color:#929daf;font-size:11px}
+.portfolio-live-dot{width:7px;height:7px;border-radius:50%;background:#21c995;box-shadow:0 0 0 4px #21c99518}
+.portfolio-total-breakdown{display:flex;gap:30px;margin-top:22px;padding-top:16px;border-top:1px solid #2b394d}
+.portfolio-total-breakdown div{display:grid;gap:5px}.portfolio-total-breakdown span,.portfolio-overview-stats span,.portfolio-overview-stats small{font-size:10px;color:#929daf}
+.portfolio-total-breakdown b{font-size:13px}
+.portfolio-overview-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.portfolio-overview-stats>div{display:flex;flex-direction:column;justify-content:center;gap:6px;padding:17px;background:#101722;border:1px solid #263142;border-radius:14px;min-width:0}
+.portfolio-overview-stats b{font-size:21px;letter-spacing:-.5px;overflow-wrap:anywhere}
+.portfolio-dashboard-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(290px,.85fr);gap:14px}
+.portfolio-performance,.portfolio-allocation{min-width:0}
+.portfolio-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}
+.portfolio-section-head h2{margin:0;font-size:16px}
+.portfolio-period,.portfolio-count{font-size:9px;letter-spacing:.7px;color:#8996aa;background:#151f2c;border:1px solid #2a374a;padding:6px 8px;border-radius:7px;white-space:nowrap}
+.portfolio-chart-value{font-size:25px;font-weight:780;letter-spacing:-.8px;margin-top:10px}
+.portfolio-chart-label{font-size:10px;color:#929daf;margin-top:3px}
+.portfolio-chart{height:170px;margin-top:13px;position:relative;background:repeating-linear-gradient(to bottom,transparent 0,transparent 41px,#263142 42px,#263142 43px)}
+.portfolio-chart svg{width:100%;height:100%;overflow:visible}
+.portfolio-chart-area{fill:url(#portfolioArea)}
+.portfolio-chart-line{fill:none;stroke:#6591ff;stroke-width:1.6;vector-effect:non-scaling-stroke}
+.portfolio-chart-foot{display:flex;justify-content:space-between;color:#7f8ba0;font-size:9px;margin-top:8px}
+.portfolio-chart-empty{height:210px;display:grid;place-items:center;text-align:center;color:#929daf;font-size:12px;line-height:1.6;padding:20px}
+.portfolio-allocation-visual{display:flex;align-items:center;gap:20px;min-height:180px}
+.portfolio-donut{width:148px;height:148px;flex:0 0 148px;border-radius:50%;display:grid;place-items:center;position:relative}
+.portfolio-donut:before{content:"";position:absolute;inset:15px;background:#101722;border-radius:50%}
+.portfolio-donut>div{position:relative;display:flex;flex-direction:column;align-items:center;max-width:112px}
+.portfolio-donut b{font-size:13px;overflow-wrap:anywhere;text-align:center}.portfolio-donut span{font-size:9px;color:#929daf;margin-top:3px}
+.portfolio-allocation-legend{display:grid;gap:10px;flex:1;min-width:0}
+.portfolio-allocation-legend>div{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:7px;font-size:10px}
+.portfolio-allocation-legend i{width:7px;height:7px;border-radius:2px}.portfolio-allocation-legend span{color:#aab5c7;overflow:hidden;text-overflow:ellipsis}.portfolio-allocation-legend b{font-size:10px}
+.portfolio-cash-line{display:flex;justify-content:space-between;border-top:1px solid #263142;padding-top:13px;margin-top:10px;color:#929daf;font-size:10px}.portfolio-cash-line b{color:#edf2fa;font-size:12px}
+.portfolio-assets-heading{margin-top:25px}
+.portfolio-assets-list{display:grid;gap:8px}
+.portfolio-asset-row{display:grid;grid-template-columns:minmax(150px,1.35fr) minmax(80px,.7fr) minmax(90px,.8fr) minmax(115px,.95fr) auto;align-items:center;gap:14px;padding:15px 16px;background:#101722;border:1px solid #263142;border-radius:13px;min-width:0}
+.portfolio-asset-identity{display:flex;align-items:center;gap:10px;min-width:0}
+.portfolio-asset-icon{width:37px;height:37px;display:grid;place-items:center;background:#192538;border-radius:11px;font-size:19px;flex:0 0 auto}
+.portfolio-asset-identity div,.portfolio-asset-quantity,.portfolio-asset-price,.portfolio-asset-value{display:flex;flex-direction:column;gap:4px;min-width:0}
+.portfolio-asset-identity b,.portfolio-asset-quantity b,.portfolio-asset-price b,.portfolio-asset-value b{font-size:12px;overflow-wrap:anywhere}
+.portfolio-asset-identity small,.portfolio-asset-quantity small,.portfolio-asset-price small,.portfolio-asset-value small{font-size:9px;color:#929daf}
+.portfolio-asset-actions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.portfolio-asset-actions .button{font-size:10px;padding:8px 9px}
+.portfolio-share-track{height:3px;background:#263142;border-radius:4px;overflow:hidden;margin-top:2px}.portfolio-share-track i{height:100%;display:block;border-radius:4px}
+.portfolio-asset-income{grid-column:2/-1;color:#21c995;font-size:9px;margin-top:-5px}
+.portfolio-empty{text-align:center;padding:35px 20px}
+.portfolio-empty-icon{font-size:30px;color:#7fa2ff}
+.portfolio-empty h3{margin:9px 0 5px;font-size:16px}.portfolio-empty p{max-width:380px;margin:0 auto 15px;color:#929daf;font-size:11px;line-height:1.6}
+.portfolio-history-heading{margin-top:25px}
+.portfolio-history{padding:5px 17px}
+.portfolio-transaction{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(90px,auto) minmax(90px,auto);align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid #263142}
+.portfolio-transaction:last-child{border-bottom:0}
+.portfolio-transaction-icon{width:30px;height:30px;display:grid;place-items:center;border-radius:9px;font-size:15px}
+.portfolio-transaction-icon.is-positive{background:#12352f;color:#35d5a6}.portfolio-transaction-icon.is-negative{background:#38232c;color:#ff9aaa}
+.portfolio-transaction-main{display:grid;gap:4px;min-width:0}.portfolio-transaction-main b{font-size:11px}.portfolio-transaction-main small{font-size:9px;color:#929daf;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.portfolio-transaction time{font-size:9px;color:#8290a5;text-align:right}.portfolio-transaction strong{font-size:11px;text-align:right;white-space:nowrap}
+.portfolio-history-empty{text-align:center;color:#929daf;font-size:11px;padding:27px 10px}
+@media(max-width:1050px){.portfolio-overview{grid-template-columns:1fr}.portfolio-dashboard-grid{grid-template-columns:1fr 1fr}.portfolio-asset-row{grid-template-columns:minmax(140px,1.2fr) minmax(75px,.7fr) minmax(85px,.8fr) minmax(105px,.9fr)}.portfolio-asset-actions{grid-column:1/-1;justify-content:flex-start}.portfolio-asset-income{grid-column:1/-1;margin-top:0}}
+@media(max-width:700px){.portfolio-dashboard-grid{grid-template-columns:1fr}.portfolio-total{padding:20px}.portfolio-total-breakdown{gap:20px}.portfolio-total-breakdown div{min-width:0}.portfolio-overview-stats b{font-size:18px}.portfolio-allocation-visual{justify-content:flex-start;gap:14px}.portfolio-donut{width:128px;height:128px;flex-basis:128px}.portfolio-asset-row{grid-template-columns:minmax(0,1fr) minmax(90px,auto);gap:11px}.portfolio-asset-quantity,.portfolio-asset-price{display:none}.portfolio-asset-value{text-align:right}.portfolio-asset-actions{grid-column:1/-1}.portfolio-transaction{grid-template-columns:30px minmax(0,1fr) auto;gap:9px}.portfolio-transaction time{display:none}.portfolio-transaction strong{grid-column:3;grid-row:1}.portfolio-history{padding:5px 12px}.portfolio-period{font-size:8px}}
