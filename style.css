@@ -311,3 +311,17 @@ th{color:#929daf}
 .achievement-card p{margin:5px 0 9px;color:#929fb2;font-size:10px}
 .achievement-progress{height:5px;background:#263449;border-radius:8px;overflow:hidden}.achievement-progress i{height:100%;display:block;background:#4f83ff;border-radius:8px}
 @media(max-width:700px){.achievement-card{align-items:flex-start;padding:12px;gap:8px}.achievement-card .button{align-self:center;white-space:nowrap}}
+
+
+/* Trader career progression */
+.career-level-card{padding:21px;background:#111d2d;border:1px solid #2d4260;border-radius:15px;margin:15px 0 22px}
+.career-level-top{display:flex;align-items:center;justify-content:space-between;gap:15px}
+.career-level-top h2{font-size:23px;margin:7px 0 4px;letter-spacing:-.6px}
+.career-level-top p{font-size:10px;color:#a2afc2;margin:0}
+.career-level-badge{width:58px;height:58px;display:grid;place-items:center;border-radius:15px;background:#1a2e4b;color:#8fb4ff;font-size:25px;font-weight:800;border:1px solid #35527c}
+.career-xp-track{height:8px;background:#263449;border-radius:9px;overflow:hidden;margin-top:22px}
+.career-xp-track i{height:100%;display:block;background:#4f83ff;border-radius:9px;transition:width .25s ease}
+.career-xp-foot{display:flex;justify-content:space-between;gap:10px;margin-top:8px;color:#9eacc0;font-size:9px}
+.career-xp-foot b{color:#dbe7fb;font-size:9px;white-space:nowrap}
+.career-level-note{margin-top:16px;padding-top:13px;border-top:1px solid #29394e;color:#8797ad;font-size:10px;line-height:1.55}
+@media(max-width:700px){.career-level-card{padding:16px}.career-level-top h2{font-size:20px}.career-level-badge{width:49px;height:49px;font-size:21px}}
