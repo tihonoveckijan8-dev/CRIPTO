@@ -86,7 +86,6 @@
     state.transactions=state.transactions.slice(0,100);
   }
   function save() {
-    state.lastSeen=now();
     try { localStorage.setItem(STORAGE_KEY,JSON.stringify(state)); } catch(error) { console.warn('CRIPTO save failed',error); }
     const balance=document.getElementById('headerBalance');
     if(balance) balance.textContent=fmt(state.cash);
@@ -152,7 +151,7 @@
       state.cash+=net;state.totalEarned+=net;state.totalTax+=tax;
       record('Пассивный доход',net,'Налог '+fmt(tax));
     }
-    state.lastSeen=now();save();
+    state.lastIncomeAt=now();state.lastSeen=now();save();
   }
 
   function stat(label,value,note='',glow=false) {
