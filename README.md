@@ -26,7 +26,11 @@ In repository Settings → Pages, select **Deploy from a branch**, choose `main`
 - Create a custom token for **500 $**; receive 1,000 founder tokens from its supply.
 - Passive yield on owned founder tokens, including offline accrual (capped at seven days).
 - Upgrade levels increase the passive yield rate.
-- Investor offers, company reputation, simulated competitors and leaderboard.
+- Investor offers, company reputation, simulated competitors and dynamic leaderboard.
+- NPC traders place automatic buy/sell orders that influence simulated prices and volume.
+- Marketing campaigns with different budgets and timed demand boosts.
+- Bank loans with 2% daily in-game interest, partial repayment, and bankruptcy risk.
+- Random market crises and economic news events.
 - In-game tax rate and a 300 $ government agreement that reduces the rate from 5% to 2%.
 - Additional simulated exchange listings with one-time fees.
 - Local save, transaction history, and JSON save export/import.
