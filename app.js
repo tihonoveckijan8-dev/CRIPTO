@@ -388,11 +388,62 @@
       }).join(''):'<div class="portfolio-history-empty">История операций появится после первой сделки или финансового события.</div>')+'</section>';
   }
   function analyticsPage() {
-    const tokens=state.created, daily=tokens.reduce((s,c)=>s+c.owned*c.price*passiveRatePerDay(c),0);
-    return pageHeader('Аналитика','Показатели твоего криптобизнеса')+
-      '<div class="grid stats-grid">'+stat('Общий капитал',fmt(totalWealth()),'Текущая оценка')+stat('Пассивный доход',fmt(state.totalEarned),'После налогов',true)+stat('Потенциал в день',fmt(daily*(1-state.taxRate/100)),'При текущей цене')+stat('Репутация',state.reputation+'/100','Деловая репутация')+'</div>'+
-      '<div class="grid split-grid"><section class="card"><h2>Рыночные цены</h2><div class="coin-list" style="margin-top:13px">'+allCoins().map(c=>'<div class="contract-row"><span>'+esc(c.icon)+' '+esc(c.name)+' <span class="mini">$'+esc(c.id)+'</span></span><b>'+fmt(c.price)+'</b></div>').join('')+'</div></section><section class="card"><h2>Доходность проектов</h2>'+(tokens.length?tokens.map(c=>'<div class="contract-row"><span>'+esc(c.name)+' · ур. '+c.level+'</span><b class="positive">'+(passiveRatePerDay(c)*100).toFixed(2)+'% / день</b></div>').join(''):'<div class="empty-state">Создай монету, чтобы увидеть доходность.</div>')+'</section></div>'+
-      '<div class="section-head"><h2>Рыночная активность</h2></div><section class="card"><div class="grid stats-grid">'+stat('Условный объём торгов',fmt(state.marketVolume),'С момента запуска')+stat('Количество сделок',state.transactions.filter(t=>/Покупка|Продажа/.test(t.type)).length,'В истории')+stat('Налогов уплачено',fmt(state.totalTax),'В игровую казну')+stat('Листинги',state.listings.length+1,'Торговых площадок')+'</div></section>';
+    const coins=allCoins();
+    const tokens=state.created;
+    const holdings=coins.filter(c=>c.owned>0).map(c=>({...c,marketValue:c.owned*c.price})).sort((a,b)=>b.marketValue-a.marketValue);
+    const portfolio=holdings.reduce((sum,c)=>sum+c.marketValue,0);
+    const wealth=totalWealth();
+    const daily=tokens.reduce((sum,c)=>sum+c.owned*c.price*passiveRatePerDay(c),0);
+    const trades=state.transactions.filter(t=>/^(Покупка|Продажа|Сделка с инвестором)/.test(t.type||''));
+    const tradeCashFlow=trades.reduce((sum,t)=>sum+(Number(t.amount)||0),0);
+    const positiveEvents=state.transactions.filter(t=>Number(t.amount)>0).length;
+    const negativeEvents=state.transactions.filter(t=>Number(t.amount)<0).length;
+    const volume=coins.reduce((sum,c)=>sum+(Number(c.volume)||0),0);
+    const palette=['#6591ff','#21c995','#b18cff','#f3b65f','#e879a8','#46b8d5','#9aa8bd'];
+    const chartCoins=coins.slice(0,7);
+    const series=chartCoins.map((coin,index)=>{
+      const values=(coin.history||[]).slice(-48).map(Number).filter(Number.isFinite);
+      if(values.length<2)return null;
+      const base=values[0]||1;
+      return {coin,color:palette[index%palette.length],values:values.map(v=>(v/base-1)*100)};
+    }).filter(Boolean);
+    const allValues=series.flatMap(s=>s.values);
+    const min=Math.min(0,...allValues),max=Math.max(0,...allValues),span=max-min||1;
+    const paths=series.map(s=>{
+      const points=s.values.map((v,i)=>[s.values.length>1?i/(s.values.length-1)*100:50,88-(v-min)/span*76]);
+      return '<path d="'+points.map((p,i)=>(i?'L':'M')+p[0].toFixed(2)+' '+p[1].toFixed(2)).join(' ')+'" stroke="'+s.color+'"/>';
+    }).join('');
+    const recent=state.transactions.slice(0,10);
+    const maxVolume=Math.max(1,...coins.map(c=>Number(c.volume)||0));
+    return pageHeader('Аналитика','Рыночные показатели, доходность и активность')+
+      '<div class="analytics-kpi-grid">'+
+        '<section class="analytics-kpi analytics-kpi-primary"><span>Общий капитал</span><b>'+fmt(wealth)+'</b><small>Денежные средства + портфель</small></section>'+
+        '<section class="analytics-kpi"><span>Стоимость активов</span><b>'+fmt(portfolio)+'</b><small>'+holdings.length+' позиций в портфеле</small></section>'+
+        '<section class="analytics-kpi"><span>Пассивный доход</span><b>'+fmt(state.totalEarned)+'</b><small>Всего после налогов</small></section>'+
+        '<section class="analytics-kpi"><span>Потенциал в день</span><b>'+fmt(daily*(1-state.taxRate/100))+'</b><small>При текущих ценах</small></section>'+
+      '</div>'+
+      '<div class="analytics-main-grid">'+
+        '<section class="card analytics-chart-card"><div class="analytics-heading"><div><div class="eyebrow">ДИНАМИКА РЫНКА</div><h2>Изменение котировок</h2><p>Изменение цены относительно первого значения в истории</p></div><span class="analytics-live-tag"><i></i> SIMULATION</span></div>'+
+          (series.length?'<div class="analytics-chart"><div class="analytics-chart-axis"><span>+'+number(max)+'%</span><span>0%</span><span>'+number(min)+'%</span></div><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Сравнение изменения котировок монет"><path class="analytics-zero-line" d="M0 '+(88-(0-min)/span*76).toFixed(2)+' H100"/>'+paths+'</svg></div><div class="analytics-legend">'+series.map(s=>'<span><i style="background:'+s.color+'"></i>'+esc(s.coin.id)+'</span>').join('')+'</div>':'<div class="analytics-empty">История котировок пока формируется.</div>')+
+        '</section>'+
+        '<section class="card analytics-summary-card"><div class="eyebrow">ФИНАНСОВОЕ СОСТОЯНИЕ</div><h2>Ключевые показатели</h2><div class="analytics-summary-row"><span>Свободные средства</span><b>'+fmt(state.cash)+'</b></div><div class="analytics-summary-row"><span>Долговые обязательства</span><b class="'+(state.debt>0?'negative':'positive')+'">'+fmt(state.debt)+'</b></div><div class="analytics-summary-row"><span>Чистый капитал за вычетом долга</span><b>'+fmt(wealth-state.debt)+'</b></div><div class="analytics-summary-row"><span>Репутация</span><b>'+state.reputation+' / 100</b></div><div class="analytics-reputation"><i style="width:'+Math.max(0,Math.min(100,state.reputation))+'%"></i></div><div class="analytics-summary-row"><span>Налоговая ставка</span><b>'+number(state.taxRate)+'%</b></div></section>'+
+      '</div>'+
+      '<div class="analytics-lower-grid">'+
+        '<section class="card analytics-volume-card"><div class="analytics-heading"><div><div class="eyebrow">АКТИВНОСТЬ АКТИВОВ</div><h2>Объём торгов по монетам</h2><p>Накопленный игровой объём, если доступен</p></div><b class="analytics-volume-total">'+fmt(volume)+'</b></div>'+
+          (coins.length?'<div class="analytics-volume-list">'+coins.slice().sort((a,b)=>(b.volume||0)-(a.volume||0)).slice(0,8).map(c=>'<div class="analytics-volume-row"><span class="analytics-volume-name"><b>'+esc(c.id)+'</b><small>'+esc(c.name)+'</small></span><div class="analytics-volume-track"><i style="width:'+Math.min(100,(Number(c.volume)||0)/maxVolume*100)+'%"></i></div><strong>'+fmt(Number(c.volume)||0)+'</strong></div>').join('')+'</div>':'<div class="analytics-empty">Нет данных об активах.</div>')+
+        '</section>'+
+        '<section class="card analytics-activity-card"><div class="eyebrow">ТОРГОВЫЕ ПОКАЗАТЕЛИ</div><h2>Рыночная активность</h2><div class="analytics-activity-number">'+number(trades.length)+'<small> торговых операций</small></div><div class="analytics-activity-split"><div><b class="positive">'+positiveEvents+'</b><span>Поступления</span></div><div><b class="negative">'+negativeEvents+'</b><span>Списания</span></div></div><div class="analytics-summary-row"><span>Общий объём рынка</span><b>'+fmt(state.marketVolume)+'</b></div><div class="analytics-summary-row"><span>Уплачено налогов</span><b>'+fmt(state.totalTax)+'</b></div><div class="analytics-summary-row"><span>Сделки NPC</span><b>'+number(state.npcTrades)+'</b></div><div class="analytics-summary-row"><span>Листинги</span><b>'+number(state.listings.length+1)+'</b></div><div class="analytics-cashflow-note">Денежный поток торговых операций: <b class="'+(tradeCashFlow>=0?'positive':'negative')+'">'+(tradeCashFlow>=0?'+':'')+fmt(tradeCashFlow)+'</b><small>Это сумма денежных движений по сделкам, а не расчёт инвестиционной прибыли.</small></div></section>'+
+      '</div>'+
+      '<div class="analytics-section-head"><div><div class="eyebrow">ИНВЕСТИЦИОННЫЙ ПОРТФЕЛЬ</div><h2>Доходность собственных проектов</h2></div><span class="analytics-count">'+tokens.length+' проектов</span></div>'+
+      '<section class="card analytics-projects">'+(tokens.length?tokens.map(c=>{
+        const current=c.owned*c.price,rate=passiveRatePerDay(c)*100;
+        return '<div class="analytics-project-row"><span class="analytics-project-icon">'+esc(c.icon)+'</span><div class="analytics-project-info"><b>'+esc(c.name)+' <small>$'+esc(c.id)+'</small></b><span>Уровень '+c.level+' · '+number(c.owned)+' токенов</span></div><div class="analytics-project-value"><b>'+fmt(current)+'</b><small>Стоимость позиции</small></div><div class="analytics-project-rate"><b>'+rate.toFixed(2)+'%</b><small>Доходность в день</small></div><div class="analytics-project-income"><b>'+fmt(current*passiveRatePerDay(c))+'</b><small>Расчётный доход / день</small></div></div>';
+      }).join(''):'<div class="analytics-empty">Собственные проекты ещё не созданы. Запусти монету, чтобы отслеживать её доходность.</div>')+'</section>'+
+      '<div class="analytics-section-head"><div><div class="eyebrow">ЖУРНАЛ</div><h2>Последние финансовые события</h2></div><span class="analytics-count">'+state.transactions.length+' записей</span></div>'+
+      '<section class="card analytics-transactions">'+(recent.length?recent.map(t=>{
+        const amount=Number(t.amount)||0,positive=amount>=0,date=new Date(t.time);
+        return '<div class="analytics-transaction"><span class="analytics-transaction-mark '+(positive?'up':'down')+'">'+(positive?'↙':'↗')+'</span><div><b>'+esc(t.type)+'</b><small>'+esc(t.detail||'—')+'</small></div><time>'+(Number.isNaN(date.getTime())?'—':date.toLocaleString('ru-RU',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}))+'</time><strong class="'+(positive?'positive':'negative')+'">'+(positive?'+':'')+fmt(amount)+'</strong></div>';
+      }).join(''):'<div class="analytics-empty">Финансовые события пока отсутствуют.</div>')+'</section>';
   }
 
   function addEconomyEvent(title,detail,type='info') {
