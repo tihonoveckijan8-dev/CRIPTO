@@ -254,21 +254,23 @@
   }
   function sharedMarketMarkup() {
     if(!cloudUser)return '';
-    const historyByTicker=ticker=>cloudMarketHistory.filter(point=>point.ticker===ticker).slice().reverse();
+    const historyByTicker=ticker=>cloudMarketHistory.filter(point=>point.ticker===ticker).slice().sort((a,b)=>new Date(a.recorded_at)-new Date(b.recorded_at));
     const sparkline=ticker=>{
       const points=historyByTicker(ticker).slice(-24);
       if(points.length<2)return '<div class="market-sparkline empty">История формируется</div>';
-      const values=points.map(p=>Number(p.price)),min=Math.min(...values),max=Math.max(...values),span=max-min||1;
-      const coords=values.map((v,i)=>[i/(values.length-1)*100,28-(v-min)/span*24]);
-      const path=coords.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+      const values=points.map(point=>Number(point.price));
+      const min=Math.min(...values),max=Math.max(...values),span=max-min||1;
+      const coords=values.map((value,index)=>[index/(values.length-1)*100,28-(value-min)/span*24]);
+      const path=coords.map((point,index)=>(index?'L':'M')+point[0].toFixed(1)+' '+point[1].toFixed(1)).join(' ');
       const delta=(values[values.length-1]-values[0])/values[0]*100;
-      return '<div class="market-sparkline"><svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-label="Динамика '+esc(ticker)+'"><path d="'+path+'" /></svg><span class="'+(delta>=0?'positive':'negative')+'">'+(delta>=0?'+':'')+number(delta)+'%</span></div>';
+      return '<div class="market-sparkline"><svg viewBox="0 0 100 30" preserveAspectRatio="none" role="img" aria-label="Динамика '+esc(ticker)+'"><path d="'+path+'" /></svg><span class="'+(delta>=0?'positive':'negative')+'">'+(delta>=0?'+':'')+number(delta)+'%</span></div>';
     };
-    const rows=cloudMarketAssets.map(a=>{
-      const owned=Number(cloudMarketHoldings.find(h=>h.ticker===a.ticker)?.amount||0);
-      return '<div class="coin-row market-shared-row"><div class="coin-icon">'+esc(a.icon||'◈')+'</div><div><div class="coin-name">'+esc(a.name)+' <span class="ticker">
-    const history=cloudMarketTrades.map(t=>'<div class="contract-row"><span><b>'+esc(t.ticker)+'</b> · '+(t.side==='buy'?'Покупка':'Продажа')+' · '+number(t.quantity)+' шт.</span><span>'+fmt(t.total)+' · комиссия '+fmt(t.fee)+'</span></div>').join('');
-    return '<div class="section-head"><h2>Общий рынок CRIPTO</h2><span class="mini">Серверные котировки · ONLINE</span></div><section class="card"><div class="coin-list">'+(rows||'<div class="empty-state">Серверные активы пока недоступны.</div>')+'</div><div class="mini" style="margin-top:10px">Комиссия 0,5%. Баланс и владение изменяются на сервере. Повторный запрос с тем же ключом не списывает средства повторно.</div></section><div class="section-head"><h2>Мои сделки с базовыми активами</h2></div><section class="card">'+(history||'<div class="empty-state">Сделок пока нет.</div>')+'</section>';
+    const rows=cloudMarketAssets.map(asset=>{
+      const owned=Number(cloudMarketHoldings.find(item=>item.ticker===asset.ticker)?.amount||0);
+      return '<div class="coin-row market-shared-row"><div class="coin-icon">'+esc(asset.icon||'◈')+'</div><div class="market-asset-info"><div class="coin-name">'+esc(asset.name)+' <span class="ticker">$'+esc(asset.ticker)+'</span></div><div class="coin-meta">'+esc(asset.description||'Общий игровой актив')+' · В портфеле: '+number(owned)+'</div>'+sparkline(asset.ticker)+'</div><div class="coin-price">'+fmt(asset.game_price)+'<div class="coin-meta">Серверная цена</div></div><div class="market-trade-controls"><input id="marketQty-'+esc(asset.ticker)+'" type="number" min="0.00000001" step="any" value="1" aria-label="Количество '+esc(asset.ticker)+'"><button class="button button-primary button-small" data-market-side="buy" data-market-ticker="'+esc(asset.ticker)+'">Купить</button><button class="button button-outline button-small" data-market-side="sell" data-market-ticker="'+esc(asset.ticker)+'">Продать</button></div></div>';
+    }).join('');
+    const trades=cloudMarketTrades.map(trade=>'<div class="contract-row"><span><b>'+esc(trade.ticker)+'</b> · '+(trade.side==='buy'?'Покупка':'Продажа')+' · '+number(trade.quantity)+' шт.</span><span>'+fmt(trade.total)+' · комиссия '+fmt(trade.fee)+'</span></div>').join('');
+    return '<div class="section-head"><h2>Общий рынок CRIPTO</h2><span class="mini">Серверные котировки · ONLINE</span></div><section class="card"><div class="coin-list">'+(rows||'<div class="empty-state">Серверные активы пока недоступны.</div>')+'</div><div class="mini" style="margin-top:10px">Комиссия 0,5%. Баланс, цена и владение рассчитываются на сервере. Повторный запрос с тем же ключом не исполняется повторно.</div></section><div class="section-head"><h2>Мои сделки с базовыми активами</h2></div><section class="card">'+(trades||'<div class="empty-state">Сделок пока нет.</div>')+'</section>';
   }
 
   function marketPage() {
