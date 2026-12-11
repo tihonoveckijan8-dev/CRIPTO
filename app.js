@@ -256,7 +256,8 @@
       for(let i=0;i<orders;i++) {
         const coin=coins[Math.floor(Math.random()*coins.length)];
         const buy=Math.random()<(state.marketingUntil>stamp ? .68 : .5);
-        const strength=(.00025+Math.random()*.0012)*(1+state.marketingLevel*.08);
+        const activeMarketing=state.marketingUntil>stamp;
+        const strength=(.00025+Math.random()*.0012)*(1+(activeMarketing?state.marketingLevel:0)*.08);
         coin.price=Math.max(.01,coin.price*(buy?1+strength:1-strength));
         coin.change=(coin.change||0)+(buy?1:-1)*strength*100;
         coin.history.push(coin.price);if(coin.history.length>120)coin.history.shift();
