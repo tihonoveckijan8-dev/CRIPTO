@@ -44,7 +44,7 @@
       version:2, playerName:'Трейдер', cash:STARTING_CASH, coins:BASE_COINS.map(c=>({...c,owned:0,history:seedHistory(c.price),volume:0,dayOpen:c.price})),
       created:[], transactions:[{type:'Стартовый капитал',amount:STARTING_CASH,detail:'Новый аккаунт',time:now()}],
       listings:[], taxRate:5, contract:false, reputation:10, totalEarned:0, totalTax:0,
-      achievementClaims:[], dailyTaskDate:'', dailyTaskClaims:[],
+      achievementClaims:[], dailyTaskDate:'', dailyTaskClaims:[], traderXp:0, traderLevel:1,
       lastSeen:now(),lastIncomeAt:now(),lastMarketTick:now(),investorOffers:[],investorCooldown:0, marketVolume:0,
       debt:0,debtUpdatedAt:now(),marketingLevel:0,marketingUntil:0,npcTrades:0,economyEvents:[],crisisUntil:0,crisisName:'',bankrupt:false
     };
@@ -61,6 +61,7 @@
       game.created=Array.isArray(raw.created)?raw.created.map(c=>({...c,owned:Number(c.owned)||0,level:Math.max(1,Number(c.level)||1),volatility:Number(c.volatility)||Number(c.vol)||2.2,description:c.description||c.desc||'Твой проект',history:Array.isArray(c.history)&&c.history.length?c.history:seedHistory(c.price||1)})):[];
       game.transactions=Array.isArray(raw.transactions)?raw.transactions:[];
       game.achievementClaims=Array.isArray(raw.achievementClaims)?raw.achievementClaims:[];
+      game.traderXp=Math.max(0,Number(raw.traderXp)||0);game.traderLevel=Math.max(1,Number(raw.traderLevel)||1);
       game.dailyTaskDate=String(raw.dailyTaskDate||'');game.dailyTaskClaims=Array.isArray(raw.dailyTaskClaims)?raw.dailyTaskClaims:[];
       game.listings=Array.isArray(raw.listings)?raw.listings:[];
       game.lastSeen=Number(raw.lastSeen)||now();
@@ -158,6 +159,16 @@
   function record(type,amount,detail='') {
     state.transactions.unshift({type,amount,detail,time:now()});
     state.transactions=state.transactions.slice(0,100);
+  }
+  function xpForLevel(level){return Math.pow(Math.max(1,level)-1,2)*250;}
+  function careerTitle(level){return level>=20?'Легенда':level>=15?'Элита':level>=10?'Профессионал':level>=7?'Эксперт':level>=5?'Трейдер':level>=3?'Аналитик':level>=2?'Любитель':'Новичок';}
+  function grantXP(amount,reason){
+    const gain=Math.max(0,Math.floor(Number(amount)||0));if(!gain)return false;
+    const oldLevel=state.traderLevel||1;state.traderXp=(Number(state.traderXp)||0)+gain;
+    state.traderLevel=Math.max(1,Math.floor(Math.sqrt(state.traderXp/250))+1);
+    record('Опыт трейдера',gain,reason||'Карьерный опыт');
+    if(state.traderLevel>oldLevel)notify('Новый уровень трейдера: '+state.traderLevel+' · '+careerTitle(state.traderLevel));
+    return state.traderLevel>oldLevel;
   }
   function save() {
     try { localStorage.setItem(STORAGE_KEY,JSON.stringify(state)); } catch(error) { console.warn('CRIPTO save failed',error); }
@@ -574,6 +585,7 @@
   const PAGE_RENDERERS={market:marketPage,create:createPage,portfolio:portfolioPage,analytics:analyticsPage,achievements:achievementsPage,investors:investorsPage,government:governmentPage,exchanges:exchangesPage,economy:economyPage,companies:companiesPage,p2p:p2pPage,ipo:ipoPage,leaderboard:globalLeaderboardPage,settings:settingsPage};
 
   function achievementsPage(){
+    const level=state.traderLevel||1,xp=state.traderXp||0,currentFloor=xpForLevel(level),nextFloor=xpForLevel(level+1),levelProgress=Math.max(0,xp-currentFloor),levelNeed=Math.max(1,nextFloor-currentFloor);
     const day=new Date();const dayKey=day.getFullYear()+'-'+(day.getMonth()+1)+'-'+day.getDate();
     if(state.dailyTaskDate!==dayKey){state.dailyTaskDate=dayKey;state.dailyTaskClaims=[];save();}
     const defs=[
@@ -586,7 +598,7 @@
     const tx=state.transactions.filter(t=>(Number(t.time)||0)>=today.getTime());
     const daily=[{id:'dtrade',name:'Проведи две сделки',goal:2,value:tx.filter(t=>t.type==='Покупка'||t.type==='Продажа').length,reward:120},{id:'dproject',name:'Развивай свой проект',goal:1,value:tx.some(t=>String(t.type).startsWith('Улучшение')||String(t.type).startsWith('Запуск'))?1:0,reward:180}];
     function list(items,isDaily){return items.map(x=>{const done=x.value>=x.goal,claimed=(isDaily?state.dailyTaskClaims:state.achievementClaims).includes(x.id);return '<article class="achievement-card"><div><b>'+x.name+'</b><p>'+number(Math.min(x.value,x.goal))+' / '+number(x.goal)+' · награда '+fmt(x.reward)+'</p><div class="achievement-progress"><i style="width:'+Math.min(100,x.value/x.goal*100)+'%"></i></div></div><button class="button button-small" data-'+(isDaily?'claim-daily':'claim-achievement')+'="'+x.id+'" '+(!done||claimed?'disabled':'')+'>'+(claimed?'Получено':done?'Забрать':'В процессе')+'</button></article>';}).join('');}
-    return pageHeader('Достижения','Ежедневные задания и долгосрочные цели')+'<h2 class="achievement-heading">Ежедневные задания</h2><section class="achievement-list">'+list(daily,true)+'</section><h2 class="achievement-heading">Карьерные достижения</h2><section class="achievement-list">'+list(defs,false)+'</section>';
+    return pageHeader('Достижения','Ежедневные задания и долгосрочные цели')+'<section class="career-level-card"><div class="career-level-top"><div><div class="eyebrow">КАРЬЕРНЫЙ ПРОФИЛЬ</div><h2>'+careerTitle(level)+'</h2><p>Уровень '+level+' · '+number(xp)+' XP накоплено</p></div><div class="career-level-badge">'+level+'</div></div><div class="career-xp-track"><i style="width:'+Math.min(100,levelProgress/levelNeed*100)+'%"></i></div><div class="career-xp-foot"><span>'+number(levelProgress)+' / '+number(levelNeed)+' XP до следующего уровня</span><b>Уровень '+(level+1)+'</b></div><div class="career-level-note">Опыт начисляется за торговые операции, запуск проектов и улучшение собственных токенов.</div></section><h2 class="achievement-heading">Ежедневные задания</h2><section class="achievement-list">'+list(daily,true)+'</section><h2 class="achievement-heading">Карьерные достижения</h2><section class="achievement-list">'+list(defs,false)+'</section>';
   }
 
   function render() {
@@ -640,6 +652,7 @@
       record('Продажа '+coin.id,net,number(amount)+' токенов · комиссия '+fmt(fee));
       notify('Продажа исполнена: '+number(amount)+' '+coin.id);
     }
+    grantXP(Math.min(250,Math.max(5,Math.floor(Math.sqrt(gross)*2))),'Торговля '+coin.id+' · '+(pendingTrade.side==='buy'?'покупка':'продажа'));
     state.reputation=Math.min(100,state.reputation+.15);coin.history.push(coin.price);
     save();document.getElementById('tradeModal').close();pendingTrade=null;render();
   }
@@ -773,6 +786,7 @@
       state.created.push({id:ticker,name,icon,color:'#19a9ff',price:1,supply,owned:1000,volatility:2.2,change:0,description:'Твой проект',created:true,level:1,history:seedHistory(1),volume:0});
       state.reputation=Math.min(100,state.reputation+5);
       record('Запуск '+ticker,-500,'Эмиссия '+number(supply)+' · 1 000 токенов основателю');
+      grantXP(150,'Запуск собственного токена '+ticker);
       save();go('portfolio');notify('Монета '+ticker+' успешно запущена!');return;
     }
     if(button.dataset.upgrade){
@@ -780,6 +794,7 @@
       if(!coin||state.cash<cost){notify('Недостаточно средств. Требуется '+fmt(cost));return}
       state.cash-=cost;coin.level++;state.reputation=Math.min(100,state.reputation+2);
       record('Улучшение '+coin.id,-cost,'Уровень '+coin.level+' · доходность '+(passiveRatePerDay(coin)*100).toFixed(2)+'% в день');
+      grantXP(60,'Улучшение проекта '+coin.id);
       save();render();notify('Уровень '+coin.level+'. Доходность повышена.');return;
     }
     if(button.dataset.listing!==undefined){
