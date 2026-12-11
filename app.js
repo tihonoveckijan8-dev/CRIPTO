@@ -5,7 +5,7 @@
   const STARTING_CASH = 2000;
   const TICK_MS = 30000;
   const cloudClient=window.supabase?.createClient('https://cqvjdspcahblvpiqugcv.supabase.co','sb_publishable_zvphrXMmni27BQHJ5JZk5Q_ABNr7SvD');
-  let cloudUser=null,cloudProfile=null,cloudWallet=null,cloudCompanies=[],cloudTokens=[],cloudHoldings=[],cloudOrders=[],cloudIpos=[],cloudRanks=[],cloudMarketAssets=[],authMode='login',liveChannel=null;
+  let cloudUser=null,cloudProfile=null,cloudWallet=null,cloudCompanies=[],cloudTokens=[],cloudHoldings=[],cloudOrders=[],cloudIpos=[],cloudRanks=[],cloudMarketAssets=[],cloudMarketHoldings=[],cloudMarketTrades=[],authMode='login',liveChannel=null;
   const MAX_OFFLINE_MS = 7 * 24 * 60 * 60 * 1000;
   const fmt = value => new Intl.NumberFormat('ru-RU', {minimumFractionDigits:2, maximumFractionDigits:2}).format(Number(value) || 0) + ' $';
   const number = value => new Intl.NumberFormat('ru-RU', {maximumFractionDigits:2}).format(Number(value) || 0);
@@ -98,10 +98,12 @@
       cloudClient.from('market_orders').select('id,seller_id,token_id,remaining,price,tokens(name,ticker)').eq('status','open'),
       cloudClient.from('ipo_offerings').select('id,company_id,price,remaining_shares,companies(name,ticker,owner_id)').eq('status','open'),
       cloudClient.rpc('get_global_leaderboard'),
-      cloudClient.from('market_assets').select('ticker,name,game_price,icon,description').order('ticker')
+      cloudClient.from('market_assets').select('ticker,name,game_price,icon,description').order('ticker'),
+      cloudClient.from('market_asset_holdings').select('ticker,amount').eq('user_id',uid),
+      cloudClient.from('market_asset_trades').select('id,ticker,side,quantity,unit_price,total,fee,created_at').order('created_at',{ascending:false}).limit(12)
     ]);
     for(const x of rs){if(x.error)throw x.error;}
-    cloudProfile=rs[0].data;cloudWallet=rs[1].data;cloudCompanies=rs[2].data||[];cloudTokens=rs[3].data||[];cloudHoldings=rs[4].data||[];cloudOrders=rs[5].data||[];cloudIpos=rs[6].data||[];cloudRanks=rs[7].data||[];cloudMarketAssets=rs[8].data||[];
+    cloudProfile=rs[0].data;cloudWallet=rs[1].data;cloudCompanies=rs[2].data||[];cloudTokens=rs[3].data||[];cloudHoldings=rs[4].data||[];cloudOrders=rs[5].data||[];cloudIpos=rs[6].data||[];cloudRanks=rs[7].data||[];cloudMarketAssets=rs[8].data||[];cloudMarketHoldings=rs[9].data||[];cloudMarketTrades=rs[10].data||[];
     const el=document.getElementById('cloudBalance');el.hidden=false;el.textContent='ONLINE · '+fmt(cloudWallet.cash);
     document.getElementById('profileButton').textContent=(cloudProfile.username||'U').slice(0,1).toUpperCase();
     render();
@@ -124,7 +126,7 @@
     cloudClient.auth.onAuthStateChange((_event,session)=>setTimeout(async()=>{
       cloudUser=session?.user||null;
       if(cloudUser){try{await syncOnline();startLiveUpdates();notify('Аккаунт подключён.')}catch(e){notify(e.message)}}
-      else{if(liveChannel){cloudClient.removeChannel(liveChannel);liveChannel=null;}cloudProfile=null;cloudWallet=null;cloudCompanies=[];cloudTokens=[];cloudHoldings=[];cloudOrders=[];cloudIpos=[];cloudRanks=[];cloudMarketAssets=[];document.getElementById('cloudBalance').hidden=true;document.getElementById('profileButton').textContent='U';render();}
+      else{if(liveChannel){cloudClient.removeChannel(liveChannel);liveChannel=null;}cloudProfile=null;cloudWallet=null;cloudCompanies=[];cloudTokens=[];cloudHoldings=[];cloudOrders=[];cloudIpos=[];cloudRanks=[];cloudMarketAssets=[];cloudMarketHoldings=[];cloudMarketTrades=[];document.getElementById('cloudBalance').hidden=true;document.getElementById('profileButton').textContent='U';render();}
     },0));
   }
 
@@ -250,8 +252,12 @@
   }
   function sharedMarketMarkup() {
     if(!cloudUser)return '';
-    const rows=cloudMarketAssets.map(a=>`<div class="coin-row"><div class="coin-icon">${esc(a.icon||'◈')}</div><div><div class="coin-name">${esc(a.name)} <span class="ticker">${esc(a.ticker)}</span></div><div class="coin-meta">${esc(a.description||'Игровой актив')}</div></div><div class="coin-price">${fmt(a.game_price)}</div><span class="positive">LIVE</span></div>`).join('');
-    return `<div class="section-head"><h2>Общий рынок CRIPTO</h2><span class="mini">Серверные котировки · ONLINE</span></div><section class="card"><div class="coin-list">${rows||'<div class="empty-state">Загрузка серверных котировок…</div>'}</div><div class="mini" style="margin-top:10px">Цены хранятся на сервере и одинаковы для всех игроков. Подключение этих активов к общему кошельку — следующий этап.</div></section>`;
+    const rows=cloudMarketAssets.map(a=>{
+      const owned=Number(cloudMarketHoldings.find(h=>h.ticker===a.ticker)?.amount||0);
+      return '<div class="coin-row"><div class="coin-icon">'+esc(a.icon||'◈')+'</div><div><div class="coin-name">'+esc(a.name)+' <span class="ticker">$'+esc(a.ticker)+'</span></div><div class="coin-meta">'+esc(a.description||'Игровой актив')+' · В портфеле: '+number(owned)+'</div></div><div class="coin-price">'+fmt(a.game_price)+'</div><div class="market-trade-controls"><input id="marketQty-'+esc(a.ticker)+'" type="number" min="0.00000001" step="0.00000001" value="1" aria-label="Количество '+esc(a.ticker)+'"><button class="button button-small" data-market-side="buy" data-market-ticker="'+esc(a.ticker)+'">Купить</button><button class="button button-outline button-small" data-market-side="sell" data-market-ticker="'+esc(a.ticker)+'" '+(owned<=0?'disabled':'')+'>Продать</button></div></div>';
+    }).join('');
+    const history=cloudMarketTrades.map(t=>'<div class="contract-row"><span><b>'+esc(t.ticker)+'</b> · '+(t.side==='buy'?'Покупка':'Продажа')+' · '+number(t.quantity)+' шт.</span><span>'+fmt(t.total)+' · комиссия '+fmt(t.fee)+'</span></div>').join('');
+    return '<div class="section-head"><h2>Общий рынок CRIPTO</h2><span class="mini">Серверные котировки · ONLINE</span></div><section class="card"><div class="coin-list">'+(rows||'<div class="empty-state">Серверные активы пока недоступны.</div>')+'</div><div class="mini" style="margin-top:10px">Комиссия 0,5%. Баланс и владение изменяются на сервере. Повторный запрос с тем же ключом не списывает средства повторно.</div></section><div class="section-head"><h2>Мои сделки с базовыми активами</h2></div><section class="card">'+(history||'<div class="empty-state">Сделок пока нет.</div>')+'</section>';
   }
 
   function marketPage() {
@@ -455,6 +461,20 @@
     const button=event.target.closest('button,[data-page],label[for="importSave"]');
     if(!button)return;
     if(button.dataset.page){event.preventDefault();go(button.dataset.page);return}
+    if(button.dataset.marketSide){
+      const ticker=button.dataset.marketTicker,side=button.dataset.marketSide;
+      const qty=Number(document.getElementById('marketQty-'+ticker)?.value);
+      if(!Number.isFinite(qty)||qty<=0){notify('Укажи корректное количество.');return}
+      button.disabled=true;
+      try{
+        const {error}=await cloudClient.rpc('trade_market_asset',{p_ticker:ticker,p_side:side,p_quantity:qty,p_request_id:crypto.randomUUID()});
+        if(error)throw error;
+        await syncOnline();
+        notify(side==='buy'?'Покупка исполнена.':'Продажа исполнена.');
+      }catch(e){notify(e.message||'Не удалось провести сделку.');}
+      finally{button.disabled=false;}
+      return;
+    }
     if(button.dataset.buyOrder){try{const {error}=await cloudClient.rpc('buy_market_order',{p_order_id:button.dataset.buyOrder,p_quantity:Number(button.dataset.quantity)});if(error)throw error;await syncOnline();notify('Сделка исполнена.')}catch(e){notify(e.message)}return}
     if(button.dataset.cancelOrder){try{const {error}=await cloudClient.rpc('cancel_sell_order',{p_order_id:button.dataset.cancelOrder});if(error)throw error;await syncOnline();notify('Ордер снят.')}catch(e){notify(e.message)}return}
     if(button.dataset.buyIpo){try{const {error}=await cloudClient.rpc('buy_ipo',{p_offering_id:button.dataset.buyIpo,p_shares:Number(button.dataset.shares)});if(error)throw error;await syncOnline();notify('Акции приобретены.')}catch(e){notify(e.message)}return}
