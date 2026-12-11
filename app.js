@@ -380,13 +380,30 @@
       '<div class="section-head"><h2>📰 Экономические события</h2></div><section class="card">'+(state.economyEvents.length?state.economyEvents.slice(0,12).map(e=>'<div class="contract-row"><div><b class="'+(e.type==='warning'?'negative':e.type==='good'?'positive':'')+'">'+esc(e.title)+'</b><div class="mini">'+esc(e.detail)+'</div></div><span class="mini">'+new Date(e.time).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+'</span></div>').join(''):'<div class="empty-state">Пока нет событий. Новости и кризисы появятся случайно.</div>')+'</section>';
   }
 
+  function getInvestorOffers() {
+    // WHY: offers are persisted so a page refresh cannot reroll the buyer's price.
+    if(state.investorCooldown<=now()) {
+      state.investorOffers=state.created.filter(coin=>coin.owned>0).map(coin=>({
+        ticker:coin.id,
+        quantity:Math.min(coin.owned,Math.max(50,Math.round(coin.supply*.0002))),
+        price:Number((coin.price*(.94+Math.random()*.12)).toFixed(4)),
+        buyer:['North Capital','Blue Peak Fund','Nova Ventures'][Math.floor(Math.random()*3)]
+      })).filter(offer=>offer.quantity>0&&Number.isFinite(offer.price)&&offer.price>0);
+      state.investorCooldown=now()+6*60*60*1000;
+      save();
+    }
+    return state.investorOffers.filter(offer=>{
+      const coin=coinById(offer.ticker);
+      return coin&&coin.owned>0&&Number.isFinite(Number(offer.price))&&Number(offer.price)>0&&Number(offer.quantity)>0;
+    });
+  }
   function investorsPage() {
     const projects=state.created;
-    const offers=projects.map(c=>({coin:c,offer:c.price*(.94+Math.random()*.12),quantity:Math.max(50,Math.round(c.supply*.0002))}));
+    const offers=getInvestorOffers();
     return pageHeader('Инвесторы','Предложения покупателей и развитие твоих проектов')+
       '<div class="hero"><h2>🤝 Привлекай капитал в свои проекты</h2><p>Игровые инвесторы следят за репутацией, рыночной ценой и листингами. Продажа части резерва приносит капитал компании, но уменьшает долю токенов в твоём портфеле.</p></div>'+
       '<div class="grid stats-grid">'+stat('Репутация компании',state.reputation+'/100','Растёт с развитием бизнеса',true)+stat('Собственные проекты',projects.length,'Доступны инвесторам')+stat('Рыночная стоимость',fmt(projects.reduce((s,c)=>s+c.supply*c.price,0)),'Оценка полной эмиссии')+stat('Свободный баланс',fmt(state.cash),'Капитал компании')+'</div>'+
-      '<div class="section-head"><h2>Предложения инвесторов</h2></div><div class="grid coin-grid">'+(offers.length?offers.map(o=>'<article class="card coin-card"><div class="coin-big">💼</div><h3>'+esc(o.coin.name)+'</h3><div class="mini">Покупатель: '+['North Capital','Blue Peak Fund','Nova Ventures'][Math.floor(Math.random()*3)]+'</div><div class="stat-value">'+number(o.quantity)+' токенов</div><div class="mini">Предложенная цена: '+fmt(o.offer)+' / токен</div><div class="mini">Общая сумма: <b>'+fmt(o.offer*o.quantity)+'</b></div><div class="actions"><button class="button button-small" data-investor="'+esc(o.coin.id)+'" data-quantity="'+o.quantity+'" data-price="'+o.offer.toFixed(4)+'">Принять предложение</button></div></article>').join(''):'<div class="card empty-state">Сначала создай собственную монету. Инвесторы появятся после запуска проекта.</div>')+'</div>'+
+      '<div class="section-head"><h2>Предложения инвесторов</h2></div><div class="grid coin-grid">'+(offers.length?offers.map(o=>{const coin=coinById(o.ticker);return '<article class="card coin-card"><div class="coin-big">💼</div><h3>'+esc(coin.name)+'</h3><div class="mini">Покупатель: '+esc(o.buyer)+'</div><div class="stat-value">'+number(o.quantity)+' токенов</div><div class="mini">Предложенная цена: '+fmt(o.price)+' / токен</div><div class="mini">Общая сумма: <b>'+fmt(o.price*o.quantity)+'</b></div><div class="actions"><button class="button button-small" data-investor="'+esc(o.ticker)+'">Принять предложение</button></div></article>';}).join(''):'<div class="card empty-state">'+(projects.length?'Новых предложений пока нет. Следующий раунд предложений появится через несколько часов.':'Сначала создай собственную монету. Инвесторы появятся после запуска проекта.')+'</div>')+'</div>'+
       '<div class="notice" style="margin-top:15px">Предложения — игровая механика. Они не являются реальными инвестициями или финансовыми услугами.</div>';
   }
   function governmentPage() {
@@ -562,11 +579,17 @@
       save();render();notify('Договор заключён. Налоговая ставка теперь 2%.');return;
     }
     if(button.dataset.investor){
-      const coin=coinById(button.dataset.investor),quantity=Number(button.dataset.quantity),price=Number(button.dataset.price);
-      if(!coin||!Number.isFinite(quantity)||!Number.isFinite(price))return;
+      // WHY: the accepted terms come from the saved offer, never from editable DOM attributes.
+      const offer=state.investorOffers.find(item=>item.ticker===button.dataset.investor);
+      const coin=offer&&coinById(offer.ticker);
+      if(!offer||!coin){notify('Предложение больше недоступно.');return}
+      const quantity=Number(offer.quantity),price=Number(offer.price);
+      if(!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(price)||price<=0){notify('Некорректные условия предложения.');return}
       const amount=Math.min(quantity,coin.owned);
-      if(amount<=0){notify('Нет токенов для продажи инвестору.');return}
-      const payout=amount*price;coin.owned-=amount;state.cash+=payout;state.marketVolume+=payout;
+      if(amount<=0){state.investorOffers=state.investorOffers.filter(item=>item.ticker!==offer.ticker);save();render();notify('Нет токенов для продажи инвестору.');return}
+      const payout=amount*price;
+      state.investorOffers=state.investorOffers.filter(item=>item.ticker!==offer.ticker);
+      coin.owned-=amount;state.cash+=payout;state.marketVolume+=payout;
       state.reputation=Math.min(100,state.reputation+3);record('Сделка с инвестором',payout,number(amount)+' '+coin.id+' · '+fmt(price)+' за токен');
       save();render();notify('Инвестор приобрёл '+number(amount)+' токенов.');return;
     }
