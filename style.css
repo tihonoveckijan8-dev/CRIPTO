@@ -180,7 +180,7 @@ th{color:#929daf}
 
 /* Portfolio dashboard — visual layer over existing game state and transaction handlers. */
 .portfolio-overview{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,.9fr);gap:14px;margin-bottom:16px}
-.portfolio-total{padding:24px 26px;background:linear-gradient(125deg,#14233a,#101722 72%);border:1px solid #2b3d5a;border-radius:17px;box-shadow:var(--shadow);min-width:0}
+.portfolio-total{padding:24px 26px;background:#121d2d;border:1px solid #2b3d5a;border-radius:17px;box-shadow:var(--shadow);min-width:0}
 .portfolio-total-value{font-size:clamp(30px,4vw,43px);font-weight:820;letter-spacing:-1.8px;margin:5px 0}
 .portfolio-total-caption{display:flex;align-items:center;gap:7px;color:#929daf;font-size:11px}
 .portfolio-live-dot{width:7px;height:7px;border-radius:50%;background:#21c995;box-shadow:0 0 0 4px #21c99518}
