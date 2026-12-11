@@ -5,7 +5,7 @@
   const STARTING_CASH = 2000;
   const TICK_MS = 30000;
   const cloudClient=window.supabase?.createClient('https://cqvjdspcahblvpiqugcv.supabase.co','sb_publishable_zvphrXMmni27BQHJ5JZk5Q_ABNr7SvD');
-  let cloudUser=null,cloudProfile=null,cloudWallet=null,cloudCompanies=[],cloudTokens=[],cloudHoldings=[],cloudOrders=[],cloudIpos=[],cloudRanks=[],authMode='login',liveChannel=null;
+  let cloudUser=null,cloudProfile=null,cloudWallet=null,cloudCompanies=[],cloudTokens=[],cloudHoldings=[],cloudOrders=[],cloudIpos=[],cloudRanks=[],cloudMarketAssets=[],authMode='login',liveChannel=null;
   const MAX_OFFLINE_MS = 7 * 24 * 60 * 60 * 1000;
   const fmt = value => new Intl.NumberFormat('ru-RU', {minimumFractionDigits:2, maximumFractionDigits:2}).format(Number(value) || 0) + ' $';
   const number = value => new Intl.NumberFormat('ru-RU', {maximumFractionDigits:2}).format(Number(value) || 0);
@@ -97,13 +97,14 @@
       cloudClient.from('holdings').select('token_id,amount').eq('user_id',uid),
       cloudClient.from('market_orders').select('id,seller_id,token_id,remaining,price,tokens(name,ticker)').eq('status','open'),
       cloudClient.from('ipo_offerings').select('id,company_id,price,remaining_shares,companies(name,ticker,owner_id)').eq('status','open'),
-      cloudClient.rpc('get_global_leaderboard')
+      cloudClient.rpc('get_global_leaderboard'),
+      cloudClient.from('market_assets').select('ticker,name,game_price,icon,description').order('ticker')
     ]);
     for(const x of rs){if(x.error)throw x.error;}
-    cloudProfile=rs[0].data;cloudWallet=rs[1].data;cloudCompanies=rs[2].data||[];cloudTokens=rs[3].data||[];cloudHoldings=rs[4].data||[];cloudOrders=rs[5].data||[];cloudIpos=rs[6].data||[];cloudRanks=rs[7].data||[];
+    cloudProfile=rs[0].data;cloudWallet=rs[1].data;cloudCompanies=rs[2].data||[];cloudTokens=rs[3].data||[];cloudHoldings=rs[4].data||[];cloudOrders=rs[5].data||[];cloudIpos=rs[6].data||[];cloudRanks=rs[7].data||[];cloudMarketAssets=rs[8].data||[];
     const el=document.getElementById('cloudBalance');el.hidden=false;el.textContent='ONLINE · '+fmt(cloudWallet.cash);
     document.getElementById('profileButton').textContent=(cloudProfile.username||'U').slice(0,1).toUpperCase();
-    if(currentPage!=='market')render();
+    render();
   }
   function startLiveUpdates(){
     if(!cloudUser)return;
@@ -113,6 +114,7 @@
       .on('postgres_changes',{event:'*',schema:'public',table:'ipo_offerings'},()=>syncOnline().catch(e=>console.warn(e)))
       .on('postgres_changes',{event:'*',schema:'public',table:'companies'},()=>syncOnline().catch(e=>console.warn(e)))
       .on('postgres_changes',{event:'*',schema:'public',table:'trades'},()=>syncOnline().catch(e=>console.warn(e)))
+      .on('postgres_changes',{event:'*',schema:'public',table:'market_assets'},()=>syncOnline().catch(e=>console.warn(e)))
       .subscribe();
   }
   async function initOnline(){
@@ -122,7 +124,7 @@
     cloudClient.auth.onAuthStateChange((_event,session)=>setTimeout(async()=>{
       cloudUser=session?.user||null;
       if(cloudUser){try{await syncOnline();startLiveUpdates();notify('Аккаунт подключён.')}catch(e){notify(e.message)}}
-      else{if(liveChannel){cloudClient.removeChannel(liveChannel);liveChannel=null;}cloudProfile=null;cloudWallet=null;cloudCompanies=[];cloudTokens=[];cloudHoldings=[];cloudOrders=[];cloudIpos=[];cloudRanks=[];document.getElementById('cloudBalance').hidden=true;document.getElementById('profileButton').textContent='U';render();}
+      else{if(liveChannel){cloudClient.removeChannel(liveChannel);liveChannel=null;}cloudProfile=null;cloudWallet=null;cloudCompanies=[];cloudTokens=[];cloudHoldings=[];cloudOrders=[];cloudIpos=[];cloudRanks=[];cloudMarketAssets=[];document.getElementById('cloudBalance').hidden=true;document.getElementById('profileButton').textContent='U';render();}
     },0));
   }
 
@@ -246,11 +248,17 @@
   function coinRows() {
     return allCoins().map(c=>'<div class="coin-row"><div class="coin-icon" style="color:'+esc(c.color)+'">'+esc(c.icon)+'</div><div><div class="coin-name">'+esc(c.name)+' <span class="ticker">$'+esc(c.id)+'</span></div><div class="coin-meta">'+esc(c.description||'Игровой актив')+' · '+number(c.supply)+' токенов</div></div><div class="coin-price">'+fmt(c.price)+'<div class="coin-change '+(c.change>=0?'positive':'negative')+'">'+(c.change>=0?'▲ +':'▼ ')+number(c.change)+'%</div></div><button class="button button-outline button-small" data-trade="buy" data-coin="'+esc(c.id)+'">Купить</button></div>').join('');
   }
+  function sharedMarketMarkup() {
+    if(!cloudUser)return '';
+    const rows=cloudMarketAssets.map(a=>`<div class="coin-row"><div class="coin-icon">${esc(a.icon||'◈')}</div><div><div class="coin-name">${esc(a.name)} <span class="ticker">${esc(a.ticker)}</span></div><div class="coin-meta">${esc(a.description||'Игровой актив')}</div></div><div class="coin-price">${fmt(a.game_price)}</div><span class="positive">LIVE</span></div>`).join('');
+    return `<div class="section-head"><h2>Общий рынок CRIPTO</h2><span class="mini">Серверные котировки · ONLINE</span></div><section class="card"><div class="coin-list">${rows||'<div class="empty-state">Загрузка серверных котировок…</div>'}</div><div class="mini" style="margin-top:10px">Цены хранятся на сервере и одинаковы для всех игроков. Подключение этих активов к общему кошельку — следующий этап.</div></section>`;
+  }
+
   function marketPage() {
     const selected=coinById(activeChartCoin)||state.coins[0];
     const action='<button class="button" data-page="create">＋ Создать монету</button>';
     return pageHeader('Криптобиржа','Рынок цифровых активов · виртуальная торговля',action)+
-      '<div class="grid stats-grid">'+stat('Свободный баланс',fmt(state.cash),'Доступно для сделок',true)+stat('Стоимость активов',fmt(portfolioValue()),'Текущая оценка')+stat('Общий капитал',fmt(totalWealth()),'Баланс + активы')+stat('Пассивный доход',fmt(state.totalEarned),'Всего заработано',true)+'</div>'+
+      '<div class="grid stats-grid">'+stat('Свободный баланс',fmt(state.cash),'Доступно для сделок',true)+stat('Стоимость активов',fmt(portfolioValue()),'Текущая оценка')+stat('Общий капитал',fmt(totalWealth()),'Баланс + активы')+stat('Пассивный доход',fmt(state.totalEarned),'Всего заработано',true)+'</div>'+sharedMarketMarkup()+
       '<div class="grid split-grid"><section class="card chart-card"><div class="chart-head"><h2>Динамика рынка</h2><div class="segmented">'+[[24,'1Д'],[48,'2Д'],[120,'5Д']].map(([n,l])=>'<button class="segment '+(selectedRange===n?'active':'')+'" data-range="'+n+'">'+l+'</button>').join('')+'</div></div><div class="segmented" style="margin-top:12px;flex-wrap:wrap">'+state.coins.map(c=>'<button class="segment '+(activeChartCoin===c.id?'active':'')+'" data-chart-coin="'+c.id+'">'+c.id+'</button>').join('')+'</div>'+chartMarkup(selected)+'</section>'+
       '<section class="card"><div class="section-head" style="margin-top:0"><h2>Твоя компания</h2><span class="blue">● LIVE</span></div><div class="big-number">'+state.created.length+'</div><div class="muted">Собственных токенов</div><div class="progress"><span style="width:'+Math.min(100,state.reputation)+'%"></span></div><div class="mini">Репутация компании: '+state.reputation+'/100</div><p class="mini">Развивай проекты, привлекай инвесторов и выходи на новые торговые площадки.</p><button class="button" data-page="create">Запустить монету за 500 $</button></section></div>'+
       '<div class="section-head"><h2>Рыночные активы</h2><span class="mini">'+allCoins().length+' монет</span></div><div class="coin-list">'+coinRows()+'</div>'+
