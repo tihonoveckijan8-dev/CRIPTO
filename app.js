@@ -513,9 +513,45 @@
       finally{button.disabled=false;}
       return;
     }
-    if(button.dataset.buyOrder){try{const {error}=await cloudClient.rpc('buy_market_order',{p_order_id:button.dataset.buyOrder,p_quantity:Number(button.dataset.quantity)});if(error)throw error;await syncOnline();notify('Сделка исполнена.')}catch(e){notify(e.message)}return}
+    if(button.dataset.buyOrder){
+      const orderId=button.dataset.buyOrder,quantity=Number(button.dataset.quantity);
+      const fingerprint=orderId+'|'+String(quantity);
+      // WHY: retain one request ID after a timeout so retry cannot charge the buyer twice.
+      if(!button.dataset.requestId||button.dataset.requestFingerprint!==fingerprint){
+        button.dataset.requestId=crypto.randomUUID();
+        button.dataset.requestFingerprint=fingerprint;
+      }
+      button.disabled=true;
+      try{
+        const {error}=await cloudClient.rpc('buy_market_order',{p_order_id:orderId,p_quantity:quantity,p_request_id:button.dataset.requestId});
+        if(error)throw error;
+        await syncOnline();
+        delete button.dataset.requestId;delete button.dataset.requestFingerprint;
+        notify('Сделка исполнена.');
+      }catch(e){notify(e.message||'Покупка не подтверждена. Повтори запрос безопасно.');}
+      finally{button.disabled=false;}
+      return;
+    }
     if(button.dataset.cancelOrder){try{const {error}=await cloudClient.rpc('cancel_sell_order',{p_order_id:button.dataset.cancelOrder});if(error)throw error;await syncOnline();notify('Ордер снят.')}catch(e){notify(e.message)}return}
-    if(button.dataset.buyIpo){try{const {error}=await cloudClient.rpc('buy_ipo',{p_offering_id:button.dataset.buyIpo,p_shares:Number(button.dataset.shares)});if(error)throw error;await syncOnline();notify('Акции приобретены.')}catch(e){notify(e.message)}return}
+    if(button.dataset.buyIpo){
+      const offeringId=button.dataset.buyIpo,shares=Number(button.dataset.shares);
+      const fingerprint=offeringId+'|'+String(shares);
+      // WHY: a repeated IPO request must resolve to the original transaction.
+      if(!button.dataset.requestId||button.dataset.requestFingerprint!==fingerprint){
+        button.dataset.requestId=crypto.randomUUID();
+        button.dataset.requestFingerprint=fingerprint;
+      }
+      button.disabled=true;
+      try{
+        const {error}=await cloudClient.rpc('buy_ipo',{p_offering_id:offeringId,p_shares:shares,p_request_id:button.dataset.requestId});
+        if(error)throw error;
+        await syncOnline();
+        delete button.dataset.requestId;delete button.dataset.requestFingerprint;
+        notify('Акции приобретены.');
+      }catch(e){notify(e.message||'Покупка IPO не подтверждена. Повтори запрос безопасно.');}
+      finally{button.disabled=false;}
+      return;
+    }
     if(button.id==='openAccount'){document.getElementById('accountModal').showModal();return}
     if(button.id==='authSwitch'){authMode=authMode==='login'?'signup':'login';const reg=authMode==='signup';document.getElementById('authTitle').textContent=reg?'Регистрация':'Вход';document.getElementById('authUsernameWrap').hidden=!reg;document.getElementById('authUsername').required=reg;document.getElementById('authSubmit').textContent=reg?'Зарегистрироваться':'Войти';document.getElementById('authSwitch').textContent=reg?'Уже есть аккаунт? Войти':'Создать аккаунт';return}
     if(button.id==='closeAccount'){document.getElementById('accountModal').close();return}
