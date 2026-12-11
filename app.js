@@ -293,12 +293,36 @@
   function marketPage() {
     const selected=coinById(activeChartCoin)||state.coins[0];
     const action='<button class="button" data-page="create">＋ Создать монету</button>';
-    return pageHeader('Криптобиржа','Рынок цифровых активов · виртуальная торговля',action)+
-      '<div class="grid stats-grid">'+stat('Свободный баланс',fmt(state.cash),'Доступно для сделок',true)+stat('Стоимость активов',fmt(portfolioValue()),'Текущая оценка')+stat('Общий капитал',fmt(totalWealth()),'Баланс + активы')+stat('Пассивный доход',fmt(state.totalEarned),'Всего заработано',true)+'</div>'+sharedMarketMarkup()+
-      '<div class="grid split-grid"><section class="card chart-card"><div class="chart-head"><h2>Динамика рынка</h2><div class="segmented">'+[[24,'1Д'],[48,'2Д'],[120,'5Д']].map(([n,l])=>'<button class="segment '+(selectedRange===n?'active':'')+'" data-range="'+n+'">'+l+'</button>').join('')+'</div></div><div class="segmented" style="margin-top:12px;flex-wrap:wrap">'+state.coins.map(c=>'<button class="segment '+(activeChartCoin===c.id?'active':'')+'" data-chart-coin="'+c.id+'">'+c.id+'</button>').join('')+'</div>'+chartMarkup(selected)+'</section>'+
-      '<section class="card"><div class="section-head" style="margin-top:0"><h2>Твоя компания</h2><span class="blue">● LIVE</span></div><div class="big-number">'+state.created.length+'</div><div class="muted">Собственных токенов</div><div class="progress"><span style="width:'+Math.min(100,state.reputation)+'%"></span></div><div class="mini">Репутация компании: '+state.reputation+'/100</div><p class="mini">Развивай проекты, привлекай инвесторов и выходи на новые торговые площадки.</p><button class="button" data-page="create">Запустить монету за 500 $</button></section></div>'+
-      '<div class="section-head"><h2>Рыночные активы</h2><span class="mini">'+allCoins().length+' монет</span></div><div class="coin-list">'+coinRows()+'</div>'+
-      '<div class="section-head"><h2>Стакан заявок · '+esc(selected.id)+'</h2><span class="mini">Симулированные ордера</span></div><section class="card">'+orderBook(selected)+'</section>';
+    return pageHeader('Криптобиржа','Торговый терминал · виртуальные активы',action)+
+      '<div class="grid stats-grid">'+
+        stat('Свободный баланс',fmt(state.cash),'Доступно для сделок',true)+
+        stat('Стоимость активов',fmt(portfolioValue()),'Текущая оценка')+
+        stat('Общий капитал',fmt(totalWealth()),'Баланс + активы')+
+        stat('Пассивный доход',fmt(state.totalEarned),'Всего заработано',true)+
+      '</div>'+
+      sharedMarketMarkup()+
+      '<div class="terminal-grid">'+
+        '<section class="card terminal-chart-card">'+
+          '<div class="terminal-panel-head"><div><div class="eyebrow">РЫНОК / USD</div><h2>График котировок</h2></div><div class="terminal-live"><i></i> LIVE SIM</div></div>'+
+          '<div class="terminal-asset-tabs">'+state.coins.map(c=>'<button class="segment '+(activeChartCoin===c.id?'active':'')+'" data-chart-coin="'+c.id+'">'+c.id+'</button>').join('')+'</div>'+
+          '<div class="terminal-price-row"><div><div class="terminal-price">'+fmt(selected.price)+'</div><div class="mini">'+esc(selected.name)+' · '+esc(selected.id)+'/USD</div></div><div class="terminal-change '+(selected.change>=0?'positive':'negative')+'">'+(selected.change>=0?'▲ +':'▼ ')+number(selected.change)+'%</div></div>'+
+          '<div class="segmented terminal-ranges">'+[[24,'1Д'],[48,'2Д'],[120,'5Д']].map(([n,l])=>'<button class="segment '+(selectedRange===n?'active':'')+'" data-range="'+n+'">'+l+'</button>').join('')+'</div>'+
+          chartMarkup(selected)+
+        '</section>'+
+        '<section class="card terminal-ticket">'+
+          '<div class="terminal-panel-head"><div><div class="eyebrow">БЫСТРАЯ СДЕЛКА</div><h2>Торговая панель</h2></div><span class="terminal-fee">Комиссия 0,5%</span></div>'+
+          '<div class="terminal-selected-asset"><span class="coin-icon" style="color:'+esc(selected.color)+'">'+esc(selected.icon)+'</span><div><b>'+esc(selected.name)+'</b><div class="mini">$'+esc(selected.id)+'</div></div><strong>'+fmt(selected.price)+'</strong></div>'+
+          '<div class="terminal-ticket-note">Выбери действие — количество токенов и подтверждение сделки задаются в торговом окне.</div>'+
+          '<div class="terminal-ticket-actions"><button class="button terminal-buy" data-trade="buy" data-coin="'+esc(selected.id)+'">Купить '+esc(selected.id)+'</button><button class="button button-outline terminal-sell" data-trade="sell" data-coin="'+esc(selected.id)+'">Продать '+esc(selected.id)+'</button></div>'+
+          '<div class="terminal-ticket-foot"><span>Доступный баланс</span><b>'+fmt(state.cash)+'</b></div>'+
+          '<div class="terminal-ticket-foot"><span>В портфеле</span><b>'+number(selected.owned)+' '+esc(selected.id)+'</b></div>'+
+        '</section>'+
+      '</div>'+
+      '<div class="terminal-lower-grid">'+
+        '<section><div class="section-head"><h2>Рыночные активы</h2><span class="mini">'+allCoins().length+' монет</span></div><div class="coin-list">'+coinRows()+'</div></section>'+
+        '<section><div class="section-head"><h2>Стакан заявок · '+esc(selected.id)+'</h2><span class="mini">Модельный рынок</span></div><section class="card terminal-orderbook">'+orderBook(selected)+'</section></section>'+
+      '</div>'+
+      '<section class="card terminal-company"><div><div class="eyebrow">РАЗВИТИЕ ПРОЕКТА</div><h2>Твоя компания</h2><p class="muted">Развивай собственные токены, привлекай инвесторов и выходи на новые торговые площадки.</p></div><div class="terminal-company-metric"><strong>'+state.created.length+'</strong><span>собственных токенов</span><div class="progress"><span style="width:'+Math.min(100,state.reputation)+'%"></span></div><small>Репутация '+state.reputation+'/100</small></div><button class="button" data-page="create">Запустить монету за 500 $</button></section>';
   }
   function createPage() {
     return pageHeader('Создать монету','Запусти собственный криптопроект')+
