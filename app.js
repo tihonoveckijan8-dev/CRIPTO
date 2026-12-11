@@ -103,6 +103,7 @@
     cloudProfile=rs[0].data;cloudWallet=rs[1].data;cloudCompanies=rs[2].data||[];cloudTokens=rs[3].data||[];cloudHoldings=rs[4].data||[];cloudOrders=rs[5].data||[];cloudIpos=rs[6].data||[];cloudRanks=rs[7].data||[];
     const el=document.getElementById('cloudBalance');el.hidden=false;el.textContent='ONLINE · '+fmt(cloudWallet.cash);
     document.getElementById('profileButton').textContent=(cloudProfile.username||'U').slice(0,1).toUpperCase();
+    if(currentPage!=='market')render();
   }
   function startLiveUpdates(){
     if(!cloudUser)return;
@@ -534,7 +535,7 @@
       state=newGame();save();go('market');notify('Новая игра начата. Стартовый баланс — 2 000 $.');return;
     }
   });
-  document.getElementById('authForm').addEventListener('submit',async event=>{event.preventDefault();const email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value,username=document.getElementById('authUsername').value.trim();try{const result=authMode==='signup'?await cloudClient.auth.signUp({email,password,options:{data:{username}}}):await cloudClient.auth.signInWithPassword({email,password});if(result.error)throw result.error;if(authMode==='signup'&&!result.data.session){notify('Проверь почту для подтверждения регистрации.');return}if(result.data.user){cloudUser=result.data.user;await syncOnline();document.getElementById('accountModal').close();}}catch(e){notify(e.message)}});
+  document.getElementById('authForm').addEventListener('submit',async event=>{event.preventDefault();const email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value,username=document.getElementById('authUsername').value.trim();try{const result=authMode==='signup'?await cloudClient.auth.signUp({email,password,options:{data:{username},emailRedirectTo:window.location.href}}):await cloudClient.auth.signInWithPassword({email,password});if(result.error)throw result.error;if(authMode==='signup'&&!result.data.session){notify('Проверь почту для подтверждения регистрации.');return}if(result.data.user){cloudUser=result.data.user;await syncOnline();document.getElementById('accountModal').close();}}catch(e){notify(e.message)}});
   document.addEventListener('submit',async event=>{
     if(event.target.id==='sellOrderForm'){event.preventDefault();try{const {error}=await cloudClient.rpc('place_sell_order',{p_token_id:document.getElementById('orderToken').value,p_quantity:Number(document.getElementById('orderQuantity').value),p_price:Number(document.getElementById('orderPrice').value)});if(error)throw error;await syncOnline();notify('Ордер выставлен.')}catch(e){notify(e.message)}}
     if(event.target.id==='ipoCreateForm'){event.preventDefault();try{const {error}=await cloudClient.rpc('create_ipo',{p_company_id:document.getElementById('ipoCompany').value,p_price:Number(document.getElementById('ipoPrice').value),p_shares:Number(document.getElementById('ipoShares').value)});if(error)throw error;await syncOnline();notify('IPO опубликовано.')}catch(e){notify(e.message)}}
