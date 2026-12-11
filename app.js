@@ -331,16 +331,61 @@
       '<section class="card"><h2>Экономика запуска</h2><div style="height:14px"></div>'+stat('Твой баланс',fmt(state.cash),'После запуска: '+fmt(state.cash-500))+stat('Базовая доходность','0,15% / день','От рыночной стоимости твоих токенов')+'<div class="notice" style="margin-top:14px">Доход начисляется пропорционально времени, в том числе пока игра закрыта. Улучшения увеличивают базовую доходность.</div></section></div>';
   }
   function portfolioPage() {
-    const assets=allCoins().filter(c=>c.owned>0);
-    return pageHeader('Мой портфель','Управление активами и доходностью')+
-      '<div class="grid stats-grid">'+stat('Стоимость портфеля',fmt(portfolioValue()),'Оценка по рынку',true)+stat('Свободные средства',fmt(state.cash),'Игровой баланс')+stat('Пассивный доход',fmt(state.totalEarned),'Всего после налогов')+stat('Активы в портфеле',assets.length,'Различных монет')+'</div>'+
-      '<div class="section-head"><h2>Мои монеты</h2></div><div class="grid coin-grid">'+(assets.length?assets.map(c=>{
-        const ownedValue=c.owned*c.price,rate=passiveRatePerDay(c)*100,upgradeCost=250*c.level;
-        return '<article class="card coin-card"><div class="coin-big">'+esc(c.icon)+'</div><h3>'+esc(c.name)+'</h3><div class="mini">$'+esc(c.id)+'</div><div class="stat-value">'+fmt(ownedValue)+'</div><div class="mini">'+number(c.owned)+' токенов · '+fmt(c.price)+' / шт.</div>'+
-          (c.created?'<div class="progress"><span style="width:'+Math.min(100,c.level*12)+'%"></span></div><div class="mini">Уровень '+c.level+' · доходность '+rate.toFixed(2)+'% / день</div><div class="mini positive">≈ '+fmt(ownedValue*rate/100/365)+' в день</div><div class="actions"><button class="button button-small" data-upgrade="'+esc(c.id)+'">Улучшить · '+fmt(upgradeCost)+'</button><button class="button button-outline button-small" data-trade="sell" data-coin="'+esc(c.id)+'">Продать</button></div>'
-          :'<div class="actions"><button class="button button-outline button-small" data-trade="sell" data-coin="'+esc(c.id)+'">Продать</button></div>')+'</article>';
-      }).join(''):'<div class="card empty-state">Пока нет активов. Перейди на биржу и купи первую монету.</div>')+'</div>'+
-      '<div class="section-head"><h2>История операций</h2></div><section class="card table-wrap"><table><thead><tr><th>Операция</th><th>Детали</th><th>Сумма</th><th>Время</th></tr></thead><tbody>'+state.transactions.slice(0,18).map(t=>'<tr><td>'+esc(t.type)+'</td><td class="muted">'+esc(t.detail||'—')+'</td><td class="'+(t.amount>=0?'positive':'negative')+'">'+(t.amount>=0?'+':'')+fmt(t.amount)+'</td><td class="muted">'+new Date(t.time).toLocaleString('ru-RU')+'</td></tr>').join('')+'</tbody></table></section>';
+    const assets=allCoins().filter(c=>c.owned>0).map(c=>({...c,marketValue:c.owned*c.price})).sort((a,b)=>b.marketValue-a.marketValue);
+    const value=assets.reduce((sum,c)=>sum+c.marketValue,0);
+    const wealth=state.cash+value;
+    const dailyIncome=assets.reduce((sum,c)=>sum+c.created?sum+c.marketValue*passiveRatePerDay(c):sum,0);
+    const allocationTotal=value+Math.max(0,state.cash);
+    const cashShare=allocationTotal>0?Math.max(0,state.cash)/allocationTotal*100:0;
+    const palette=['#4f83ff','#21c995','#a78bfa','#f4b65f','#e879a8','#46b8d5','#9aa8bd'];
+    let offset=0;
+    const slices=assets.map((c,i)=>{
+      const share=value>0?c.marketValue/value*100:0;
+      const segment=palette[i%palette.length]+' '+offset.toFixed(2)+'% '+(offset+share).toFixed(2)+'%';
+      offset+=share;
+      return {coin:c,share,color:palette[i%palette.length],segment};
+    });
+    const ringParts=slices.map(x=>x.segment);
+    if(cashShare>0)ringParts.push('#34445d '+offset.toFixed(2)+'% '+(offset+cashShare).toFixed(2)+'%');
+    const ringStyle=ringParts.length?'background:conic-gradient('+ringParts.join(',')+')':'background:#263449';
+    const sampleCount=Math.min(48,...assets.map(c=>c.history?.length||1));
+    const trend=assets.length?Array.from({length:sampleCount},(_,i)=>assets.reduce((sum,c)=>{
+      const history=c.history||[];
+      const price=Number(history[Math.max(0,history.length-sampleCount+i)]??c.price);
+      return sum+c.owned*(Number.isFinite(price)?price:c.price);
+    },0)):[];
+    const minTrend=Math.min(...trend),maxTrend=Math.max(...trend),trendSpan=maxTrend-minTrend||1;
+    const trendPoints=trend.map((v,i)=>[trend.length>1?i/(trend.length-1)*100:50,92-(v-minTrend)/trendSpan*76]);
+    const trendPath=trendPoints.map((p,i)=>(i?'L':'M')+p[0].toFixed(2)+' '+p[1].toFixed(2)).join(' ');
+    const trendArea=trendPath+' L 100 100 L 0 100 Z';
+    const transactions=state.transactions.slice(0,12);
+    return pageHeader('Мой портфель','Контроль капитала, структуры активов и операций')+
+      '<section class="portfolio-overview">'+
+        '<div class="portfolio-total"><div class="eyebrow">СОВОКУПНЫЙ КАПИТАЛ</div><div class="portfolio-total-value">'+fmt(wealth)+'</div><div class="portfolio-total-caption"><span class="portfolio-live-dot"></span> Игровой баланс и рыночная стоимость активов</div><div class="portfolio-total-breakdown"><div><span>Денежные средства</span><b>'+fmt(state.cash)+'</b></div><div><span>Инвестировано в активы</span><b>'+fmt(value)+'</b></div></div></div>'+
+        '<div class="portfolio-overview-stats"><div><span>Активов в портфеле</span><b>'+assets.length+'</b><small>Различных монет</small></div><div><span>Пассивный доход</span><b>'+fmt(state.totalEarned)+'</b><small>Всего после налогов</small></div><div><span>Потенциал в день</span><b>'+fmt(dailyIncome)+'</b><small>От собственных токенов</small></div></div>'+
+      '</section>'+
+      '<div class="portfolio-dashboard-grid">'+
+        '<section class="card portfolio-performance"><div class="portfolio-section-head"><div><div class="eyebrow">ОЦЕНКА АКТИВОВ</div><h2>Динамика портфеля</h2></div><span class="portfolio-period">ИСТОРИЯ КОТИРОВОК</span></div>'+
+          (trend.length>1?'<div class="portfolio-chart-value">'+fmt(value)+'</div><div class="portfolio-chart-label">Текущая стоимость монет</div><div class="portfolio-chart"><svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Историческая оценка принадлежащих активов"><defs><linearGradient id="portfolioArea" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#4f83ff" stop-opacity=".28"/><stop offset="100%" stop-color="#4f83ff" stop-opacity="0"/></linearGradient></defs><path class="portfolio-chart-area" d="'+trendArea+'"/><path class="portfolio-chart-line" d="'+trendPath+'"/></svg></div><div class="portfolio-chart-foot"><span>Ранние значения</span><span>Последние котировки</span></div>':'<div class="portfolio-chart-empty">Купи первую монету — здесь появится динамика стоимости активов.</div>')+
+        '</section>'+
+        '<section class="card portfolio-allocation"><div class="portfolio-section-head"><div><div class="eyebrow">РАСПРЕДЕЛЕНИЕ</div><h2>Структура капитала</h2></div></div><div class="portfolio-allocation-visual"><div class="portfolio-donut" style="'+ringStyle+'"><div><b>'+fmt(allocationTotal)+'</b><span>Всего</span></div></div><div class="portfolio-allocation-legend"><div><i style="background:#34445d"></i><span>Деньги</span><b>'+cashShare.toFixed(1)+'%</b></div>'+slices.map(x=>'<div><i style="background:'+x.color+'"></i><span>'+esc(x.coin.id)+'</span><b>'+x.share.toFixed(1)+'%</b></div>').join('')+'</div></div>'+
+          '<div class="portfolio-cash-line"><span>Свободные средства</span><b>'+fmt(state.cash)+'</b></div>'+
+        '</section>'+
+      '</div>'+
+      '<div class="portfolio-section-head portfolio-assets-heading"><div><div class="eyebrow">ИНВЕСТИЦИИ</div><h2>Мои активы</h2></div><span class="portfolio-count">'+assets.length+' позиций</span></div>'+
+      (assets.length?'<section class="portfolio-assets-list">'+assets.map((c,i)=>{
+        const share=value>0?c.marketValue/value*100:0;
+        const rate=passiveRatePerDay(c)*100;
+        const upgradeCost=250*c.level;
+        return '<article class="portfolio-asset-row"><div class="portfolio-asset-identity"><span class="portfolio-asset-icon" style="color:'+esc(c.color||palette[i%palette.length])+'">'+esc(c.icon)+'</span><div><b>'+esc(c.name)+'</b><small>$'+esc(c.id)+(c.created?' · Собственный токен':' · Рыночный актив')+'</small></div></div><div class="portfolio-asset-quantity"><b>'+number(c.owned)+'</b><small>Количество</small></div><div class="portfolio-asset-price"><b>'+fmt(c.price)+'</b><small>Цена за монету</small></div><div class="portfolio-asset-value"><b>'+fmt(c.marketValue)+'</b><small>'+share.toFixed(1)+'% портфеля</small><span class="portfolio-share-track"><i style="width:'+Math.min(100,share)+'%;background:'+palette[i%palette.length]+'"></i></span></div><div class="portfolio-asset-actions">'+(c.created?'<button class="button button-quiet button-small" data-upgrade="'+esc(c.id)+'">Улучшить · '+fmt(upgradeCost)+'</button>':'')+'<button class="button button-outline button-small" data-trade="sell" data-coin="'+esc(c.id)+'">Продать</button></div>'+(c.created?'<div class="portfolio-asset-income">Уровень '+c.level+' · доходность '+rate.toFixed(2)+'% в день · ≈ '+fmt(c.marketValue*passiveRatePerDay(c))+' / день</div>':'')+'</article>';
+      }).join('')+'</section>':'<section class="card portfolio-empty"><div class="portfolio-empty-icon">◈</div><h3>Портфель пока пуст</h3><p>Приобрети первую монету на бирже, чтобы начать собирать инвестиционный портфель.</p><button class="button" data-page="market">Перейти на биржу</button></section>')+
+      '<div class="portfolio-section-head portfolio-history-heading"><div><div class="eyebrow">АКТИВНОСТЬ</div><h2>Последние операции</h2></div><span class="portfolio-count">'+state.transactions.length+' записей</span></div>'+
+      '<section class="card portfolio-history">'+(transactions.length?transactions.map(t=>{
+        const positive=Number(t.amount)>=0;
+        const date=new Date(t.time);
+        const dateLabel=Number.isNaN(date.getTime())?'—':date.toLocaleString('ru-RU',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+        return '<div class="portfolio-transaction"><span class="portfolio-transaction-icon '+(positive?'is-positive':'is-negative')+'">'+(positive?'↙':'↗')+'</span><div class="portfolio-transaction-main"><b>'+esc(t.type)+'</b><small>'+esc(t.detail||'Операция в игре')+'</small></div><time>'+dateLabel+'</time><strong class="'+(positive?'positive':'negative')+'">'+(positive?'+':'')+fmt(Number(t.amount)||0)+'</strong></div>';
+      }).join(''):'<div class="portfolio-history-empty">История операций появится после первой сделки или финансового события.</div>')+'</section>';
   }
   function analyticsPage() {
     const tokens=state.created, daily=tokens.reduce((s,c)=>s+c.owned*c.price*passiveRatePerDay(c),0);
