@@ -5,7 +5,7 @@
   const STARTING_CASH = 2000;
   const TICK_MS = 30000;
   const cloudClient=window.supabase?.createClient('https://cqvjdspcahblvpiqugcv.supabase.co','sb_publishable_zvphrXMmni27BQHJ5JZk5Q_ABNr7SvD');
-  let cloudUser=null,cloudProfile=null,cloudWallet=null,authMode='login';
+  let cloudUser=null,cloudProfile=null,cloudWallet=null,cloudCompanies=[],authMode='login';
   const MAX_OFFLINE_MS = 7 * 24 * 60 * 60 * 1000;
   const fmt = value => new Intl.NumberFormat('ru-RU', {minimumFractionDigits:2, maximumFractionDigits:2}).format(Number(value) || 0) + ' $';
   const number = value => new Intl.NumberFormat('ru-RU', {maximumFractionDigits:2}).format(Number(value) || 0);
@@ -22,7 +22,7 @@
   const NAV = [
     ['market','⌂','Биржа'],['create','＋','Создать'],['portfolio','▣','Портфель'],
     ['analytics','▥','Аналитика'],['investors','♙','Инвесторы'],['government','⚖','Налоги'],
-    ['exchanges','⇄','Биржи'],['economy','▤','Экономика'],['settings','⚙','Настройки']
+    ['exchanges','⇄','Биржи'],['economy','▤','Экономика'],['companies','▦','Компании'],['settings','⚙','Настройки']
   ];
   const EXCHANGES = [
     {name:'CRIPTO Global',fee:0,reach:100,icon:'🌐'},
@@ -89,10 +89,9 @@
   async function syncOnline(){
     if(!cloudUser)return;
     const uid=cloudUser.id;
-    const p=await cloudClient.from('profiles').select('username').eq('id',uid).single();
-    const w=await cloudClient.from('wallets').select('cash').eq('user_id',uid).single();
-    if(p.error)throw p.error;if(w.error)throw w.error;
-    cloudProfile=p.data;cloudWallet=w.data;
+    const [p,w,companies]=await Promise.all([cloudClient.from('profiles').select('username').eq('id',uid).single(),cloudClient.from('wallets').select('cash').eq('user_id',uid).single(),cloudClient.from('companies').select('*').order('created_at',{ascending:false})]);
+    if(p.error)throw p.error;if(w.error)throw w.error;if(companies.error)throw companies.error;
+    cloudProfile=p.data;cloudWallet=w.data;cloudCompanies=companies.data||[];
     const el=document.getElementById('cloudBalance');el.hidden=false;el.textContent='ONLINE · '+fmt(cloudWallet.cash);
     document.getElementById('profileButton').textContent=(cloudProfile.username||'U').slice(0,1).toUpperCase();
   }
@@ -368,7 +367,7 @@
       '<div class="notice" style="margin-top:15px">CRIPTO — экономический симулятор. Все балансы, цены, налоги, инвесторы и биржи вымышлены. Игра не подключается к блокчейнам и не принимает реальные платежи.</div>';
   }
 
-  const PAGE_RENDERERS={market:marketPage,create:createPage,portfolio:portfolioPage,analytics:analyticsPage,investors:investorsPage,government:governmentPage,exchanges:exchangesPage,economy:economyPage,settings:settingsPage};
+  const PAGE_RENDERERS={market:marketPage,create:createPage,portfolio:portfolioPage,analytics:analyticsPage,investors:investorsPage,government:governmentPage,exchanges:exchangesPage,economy:economyPage,companies:companiesPage,settings:settingsPage};
   function render() {
     setupNavigation();
     const view=document.getElementById('view');
@@ -460,6 +459,7 @@
       const supply=Number(document.getElementById('coinSupply').value),icon=document.getElementById('coinIcon').value;
       if(name.length<2||!/^[A-Z]{2,5}$/.test(ticker)){notify('Укажи название и тикер из 2–5 латинских букв.');return}
       if(coinById(ticker)){notify('Этот тикер уже занят.');return}
+      if(cloudUser){try{const {error}=await cloudClient.rpc('create_company',{p_name:name,p_ticker:ticker,p_description:'Компания игрока CRIPTO'});if(error)throw error;await syncOnline();go('companies');notify('Компания создана на сервере. Списано 500 $.')}catch(e){notify(e.message)}return}
       if(state.cash<500){notify('Для запуска необходимо 500 $.');return}
       state.cash-=500;
       state.created.push({id:ticker,name,icon,color:'#19a9ff',price:1,supply,owned:1000,volatility:2.2,change:0,description:'Твой проект',created:true,level:1,history:seedHistory(1),volume:0});
@@ -528,6 +528,11 @@
   document.getElementById('tradeModal').addEventListener('close',()=>{pendingTrade=null});
   window.addEventListener('resize',()=>{if(currentPage==='market')requestAnimationFrame(drawChart)});
 
+
+  function companiesPage(){
+    if(!cloudUser)return pageHeader('Компании игроков','Общая экономика CRIPTO')+'<section class="card empty-state">Войди, чтобы увидеть компании. <button class="button" id="openAccount">Войти</button></section>';
+    return pageHeader('Компании игроков','Проекты общей экономики')+'<section class="card">'+(cloudCompanies.length?cloudCompanies.map(c=>'<div class="contract-row"><b>'+esc(c.name)+'</b><span>'+esc(c.ticker)+' · Репутация '+c.reputation+'</span></div>').join(''):'Пока нет компаний.')+'</section>';
+  }
   // Offline income is credited from the previous saved timestamp, capped to seven days.
   accrueOffline();
   render();
