@@ -5,7 +5,7 @@
   const STARTING_CASH = 2000;
   const TICK_MS = 30000;
   const cloudClient=window.supabase?.createClient('https://cqvjdspcahblvpiqugcv.supabase.co','sb_publishable_zvphrXMmni27BQHJ5JZk5Q_ABNr7SvD');
-  let cloudUser=null,cloudProfile=null,cloudWallet=null,cloudCompanies=[],cloudTokens=[],cloudHoldings=[],cloudOrders=[],cloudIpos=[],cloudRanks=[],authMode='login';
+  let cloudUser=null,cloudProfile=null,cloudWallet=null,cloudCompanies=[],cloudTokens=[],cloudHoldings=[],cloudOrders=[],cloudIpos=[],cloudRanks=[],authMode='login',liveChannel=null;
   const MAX_OFFLINE_MS = 7 * 24 * 60 * 60 * 1000;
   const fmt = value => new Intl.NumberFormat('ru-RU', {minimumFractionDigits:2, maximumFractionDigits:2}).format(Number(value) || 0) + ' $';
   const number = value => new Intl.NumberFormat('ru-RU', {maximumFractionDigits:2}).format(Number(value) || 0);
@@ -104,14 +104,24 @@
     const el=document.getElementById('cloudBalance');el.hidden=false;el.textContent='ONLINE · '+fmt(cloudWallet.cash);
     document.getElementById('profileButton').textContent=(cloudProfile.username||'U').slice(0,1).toUpperCase();
   }
+  function startLiveUpdates(){
+    if(!cloudUser)return;
+    if(liveChannel)cloudClient.removeChannel(liveChannel);
+    liveChannel=cloudClient.channel('cripto-live-'+cloudUser.id)
+      .on('postgres_changes',{event:'*',schema:'public',table:'market_orders'},()=>syncOnline().catch(e=>console.warn(e)))
+      .on('postgres_changes',{event:'*',schema:'public',table:'ipo_offerings'},()=>syncOnline().catch(e=>console.warn(e)))
+      .on('postgres_changes',{event:'*',schema:'public',table:'companies'},()=>syncOnline().catch(e=>console.warn(e)))
+      .on('postgres_changes',{event:'*',schema:'public',table:'trades'},()=>syncOnline().catch(e=>console.warn(e)))
+      .subscribe();
+  }
   async function initOnline(){
     if(!cloudClient)return;
     const s=await cloudClient.auth.getSession();
-    if(s.data.session){cloudUser=s.data.session.user;try{await syncOnline()}catch(e){notify(e.message)}}
+    if(s.data.session){cloudUser=s.data.session.user;try{await syncOnline();startLiveUpdates()}catch(e){notify(e.message)}}
     cloudClient.auth.onAuthStateChange((_event,session)=>setTimeout(async()=>{
       cloudUser=session?.user||null;
-      if(cloudUser){try{await syncOnline();notify('Аккаунт подключён.')}catch(e){notify(e.message)}}
-      else{cloudProfile=null;cloudWallet=null;document.getElementById('cloudBalance').hidden=true;document.getElementById('profileButton').textContent='U';}
+      if(cloudUser){try{await syncOnline();startLiveUpdates();notify('Аккаунт подключён.')}catch(e){notify(e.message)}}
+      else{if(liveChannel){cloudClient.removeChannel(liveChannel);liveChannel=null;}cloudProfile=null;cloudWallet=null;cloudCompanies=[];cloudTokens=[];cloudHoldings=[];cloudOrders=[];cloudIpos=[];cloudRanks=[];document.getElementById('cloudBalance').hidden=true;document.getElementById('profileButton').textContent='U';render();}
     },0));
   }
 
@@ -539,7 +549,7 @@
     }catch(error){notify(error.message||'Не удалось импортировать сохранение.')}
     event.target.value='';
   });
-  document.getElementById('profileButton').addEventListener('click',()=>{if(cloudUser){document.getElementById('authMember').hidden=false;document.getElementById('authUsernameWrap').hidden=true;document.getElementById('authEmail').hidden=true;document.getElementById('authPassword').hidden=true;document.getElementById('authSubmit').hidden=true;document.getElementById('authSwitch').hidden=true;document.getElementById('authTitle').textContent='Твой аккаунт';document.getElementById('authMemberInfo').textContent=cloudProfile.username+' · '+fmt(cloudWallet.cash);}else{document.getElementById('authMember').hidden=true;document.getElementById('authEmail').hidden=false;document.getElementById('authPassword').hidden=false;document.getElementById('authSubmit').hidden=false;document.getElementById('authSwitch').hidden=false;document.getElementById('authUsernameWrap').hidden=true;authMode='login';}document.getElementById('accountModal').showModal();});
+  document.getElementById('profileButton').addEventListener('click',()=>{if(cloudUser){document.getElementById('authGuest').hidden=true;document.getElementById('authMember').hidden=false;document.getElementById('authUsernameWrap').hidden=true;document.getElementById('authEmail').hidden=true;document.getElementById('authPassword').hidden=true;document.getElementById('authSubmit').hidden=true;document.getElementById('authSwitch').hidden=true;document.getElementById('authTitle').textContent='Твой аккаунт';document.getElementById('authMemberInfo').textContent=cloudProfile.username+' · '+fmt(cloudWallet.cash);}else{document.getElementById('authGuest').hidden=false;document.getElementById('authMember').hidden=true;document.getElementById('authEmail').hidden=false;document.getElementById('authPassword').hidden=false;document.getElementById('authSubmit').hidden=false;document.getElementById('authSwitch').hidden=false;document.getElementById('authUsernameWrap').hidden=true;authMode='login';}document.getElementById('accountModal').showModal();});
   document.getElementById('closeAccount').addEventListener('click',()=>document.getElementById('accountModal').close());
   document.getElementById('tradeModal').addEventListener('close',()=>{pendingTrade=null});
   window.addEventListener('resize',()=>{if(currentPage==='market')requestAnimationFrame(drawChart)});
