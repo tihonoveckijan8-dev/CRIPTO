@@ -5,3 +5,8 @@
 @media(max-width:390px){.coin-grid{grid-template-columns:1fr}.mobile-nav .nav-link{padding-inline:8px}.stat-value{font-size:20px}}
 
 #accountModal .field{display:grid;gap:7px}#accountModal .field label{color:var(--muted)}#accountModal .field input{width:100%;background:#071022;border:1px solid #263d62;color:#fff;border-radius:11px;padding:12px}#accountModal [hidden],#cloudBalance[hidden]{display:none}
+
+.market-trade-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.market-trade-controls input{width:82px;min-width:0;background:#071022;border:1px solid #263d62;color:#fff;border-radius:9px;padding:8px;font-size:12px}
+.market-trade-controls button{white-space:nowrap}
+@media(max-width:650px){.coin-row .market-trade-controls{grid-column:1/-1;justify-content:flex-start;padding-left:46px}.market-trade-controls input{width:92px}}
