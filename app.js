@@ -136,7 +136,7 @@
   function save() {
     try { localStorage.setItem(STORAGE_KEY,JSON.stringify(state)); } catch(error) { console.warn('CRIPTO save failed',error); }
     const balance=document.getElementById('headerBalance');
-    if(balance) balance.textContent=fmt(state.cash);
+    if(balance) balance.textContent=(cloudUser?'SIM · ':'')+fmt(state.cash);
   }
   function notify(message) {
     const el=document.getElementById('toast');
@@ -392,7 +392,7 @@
     setupNavigation();
     const view=document.getElementById('view');
     view.innerHTML=(PAGE_RENDERERS[currentPage]||marketPage)();
-    const balance=document.getElementById('headerBalance');if(balance)balance.textContent=fmt(state.cash);
+    const balance=document.getElementById('headerBalance');if(balance)balance.textContent=(cloudUser?'SIM · ':'')+fmt(state.cash);
     if(currentPage==='market')requestAnimationFrame(drawChart);
     lastRender=now();
   }
