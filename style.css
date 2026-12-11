@@ -256,7 +256,7 @@ th{color:#929daf}
 .analytics-chart{height:245px;position:relative;margin:20px 0 0 38px;background:repeating-linear-gradient(to bottom,transparent 0,transparent 59px,#263142 60px,#263142 61px)}
 .analytics-chart svg{width:100%;height:100%;overflow:visible}
 .analytics-chart svg path:not(.analytics-zero-line){fill:none;stroke-width:1.6;vector-effect:non-scaling-stroke}
-.analytics-chart-zero-line{stroke:#65748b;stroke-width:.7;stroke-dasharray:2 3;vector-effect:non-scaling-stroke}
+.analytics-zero-line{stroke:#65748b;stroke-width:.7;stroke-dasharray:2 3;vector-effect:non-scaling-stroke}
 .analytics-chart-axis{position:absolute;left:-38px;top:-4px;bottom:-4px;display:flex;flex-direction:column;justify-content:space-between;color:#8290a5;font-size:9px}
 .analytics-legend{display:flex;gap:13px;flex-wrap:wrap;margin:15px 0 0 38px}
 .analytics-legend span{display:flex;align-items:center;gap:6px;color:#aab5c7;font-size:10px}
