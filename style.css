@@ -896,7 +896,7 @@ a{color:inherit}
 .coin-list{display:grid;gap:7px}
 .coin-row{
   display:grid;
-  grid-template-columns:38px minmax(0,1fr) minmax(96px,auto) minmax(68px,auto) auto;
+  grid-template-columns:38px minmax(0,1fr) minmax(96px,auto) auto;
   align-items:center;
   gap:10px;
   min-width:0;
